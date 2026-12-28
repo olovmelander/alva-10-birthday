@@ -12,6 +12,7 @@
  * handlers main.mjs gives it.
  */
 import { UI, CONTEXT_LABELS, ADVENTURE_UI, NAMES, JOURNAL, HINTS, HER_TEXT, WORD_CODES, FAMILY, MENU, MAP, DRAWING, THREAD, KLO_COMPANION } from './content/sv.mjs';
+import { codeToChapter } from './save.mjs';
 import { describeThread } from './story-thread.mjs';
 
 import { createMapBook, createMapThumb } from './mapbook.mjs';
@@ -446,7 +447,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
         sheet.appendChild(card);
         panel.appendChild(sheet);
         build(card, sheet);
-        panel.setAttribute('aria-label', card.querySelector('h2')?.textContent || UI.journal);
+        panel.setAttribute('aria-label', card.querySelector('h2, .sk-ask-q')?.textContent || UI.journal);
         const x = el('button', 'sk-x');
         x.type = 'button';
         x.setAttribute('aria-label', UI.close);
@@ -1018,27 +1019,43 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
         }, hasSave ? '' : 'primary big'));
         bb.querySelector('.primary')?.append(icon('arrow', 'sk-go'));
         if (onAdventures) bb.append(btn(ADVENTURE_UI.choose, onAdventures, 'sk-choose-adventure'));
-        if (hasSave || slots.length > 1) bb.append(btn(UI.switchResearcher, () => onSwitch((close) => { t.remove(); close?.(); })));
-        bb.append(btn(UI.haveCode, () => {
+        if (hasSave || slots.length > 0) bb.append(btn(UI.switchResearcher, () => onSwitch((close) => { t.remove(); close?.(); })));
+        bb.append(btn(UI.haveCode, event => {
+            const trigger = event.currentTarget;
+            const onClose = () => trigger.focus({ preventScroll: true });
             openPanel((c, sheet) => {
                 c.classList.add('sk-code');
                 sheet.append(tape('sk-tape-top'), art('npcs', 'klo-whisper', 'sk-code-klo'));
                 c.append(el('p', 'sk-ask-q', UI.codePrompt));
                 const inp = el('input', 'sk-code-input'); inp.type = 'text'; inp.autocomplete = 'off';
                 inp.spellcheck = false; inp.setAttribute('autocapitalize', 'characters');
+                inp.setAttribute('aria-label', UI.codePrompt);
                 inp.dataset.focus = ''; // the keyboard opens on the code at once
                 const msg = el('p', 'sk-j-small sk-code-msg');
                 msg.setAttribute('aria-live', 'polite');
                 c.append(inp, msg);
                 const row = el('div', 'sk-btn-row');
                 const ok = btn(UI.cont, () => {
-                    const good = onCode(inp.value);
-                    if (good) { closePanel(); t.remove(); } else { msg.textContent = UI.codeBad; msg.classList.remove('shake'); void msg.offsetWidth; msg.classList.add('shake'); }
+                    const chapter = codeToChapter(inp.value);
+                    if (!chapter) {
+                        msg.textContent = UI.codeBad;
+                        msg.classList.remove('shake'); void msg.offsetWidth; msg.classList.add('shake');
+                        return;
+                    }
+                    const apply = () => { closePanel(); t.remove(); onCode(chapter); };
+                    if (!hasSave) return apply();
+                    openPanel(card => {
+                        card.classList.add('sk-confirm');
+                        card.append(el('p', 'sk-ask-q', UI.replaceCode(chapter + 1)));
+                        const actions = el('div', 'sk-btn-row');
+                        actions.append(btn(UI.cancel, closePanel), btn(UI.useCode, apply, 'primary'));
+                        card.append(actions);
+                    }, { kind: 'confirm', onClose });
                 }, 'primary');
                 inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
                 row.append(ok, btn(UI.close, closePanel));
                 c.append(row);
-            }, { kind: 'code' });
+            }, { kind: 'code', onClose });
         }, 'quiet'));
         bb.append(btn(UI.back, () => handlers.quit(), 'quiet'));
         const credit = el('p', 'sk-title-credit', UI.credit);
@@ -1111,6 +1128,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
     }
 
     function slotPicker(slots, onPick, onNew) {
+        const trigger = document.activeElement;
         openPanel((c, sheet) => {
             c.classList.add('sk-slots');
             sheet.append(tape('sk-tape-top'), art('npcs', 'klo-notebook', 'sk-peek'));
@@ -1119,14 +1137,33 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             c.append(btn(UI.newResearcher, () => {
                 c.innerHTML = '';
                 c.append(el('h2', '', UI.newResearcher));
+                panel.setAttribute('aria-label', UI.newResearcher);
                 const inp = el('input', 'sk-code-input sk-name-input'); inp.type = 'text'; inp.maxLength = 16; inp.placeholder = UI.newResearcher;
-                const ok = btn(UI.cont, () => { const name = inp.value.trim(); if (name) { closePanel(); onNew(name); } }, 'primary');
+                inp.setAttribute('aria-label', UI.newResearcher);
+                const msg = el('p', 'sk-j-small sk-code-msg');
+                msg.setAttribute('aria-live', 'polite');
+                const key = name => name.trim().normalize('NFC').toLocaleLowerCase('sv');
+                const ok = btn(UI.cont, () => {
+                    const name = inp.value.trim();
+                    if (!name) { inp.focus(); return; }
+                    if (slots.some(s => key(s.label) === key(name))) {
+                        msg.textContent = UI.researcherTaken;
+                        inp.focus();
+                        inp.select();
+                        return;
+                    }
+                    closePanel();
+                    onNew(name);
+                }, 'primary');
+                inp.addEventListener('input', () => { msg.textContent = ''; });
                 inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
-                c.append(inp, ok);
+                const row = el('div', 'sk-btn-row');
+                row.append(ok, btn(UI.cancel, closePanel));
+                c.append(inp, msg, row);
                 inp.focus();
             }, 'quiet'));
             c.append(btn(UI.close, closePanel));
-        }, { kind: 'slots' });
+        }, { kind: 'slots', onClose: () => trigger?.focus({ preventScroll: true }) });
     }
 
     // ---------------------------------------------------------------------------

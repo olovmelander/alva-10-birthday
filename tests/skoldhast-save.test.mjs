@@ -296,3 +296,42 @@ test('a failed index write keeps a new player in session and reports failure unt
     assert.equal(s.store('mira', 'Mira', data), true);
     assert.equal(createSave().last(), 'mira');
 });
+
+test('two researchers with the same slug keep separate adventures and drawings', () => {
+    const s = createSave();
+    const first = s.createResearcher('Sol Måne');
+    s.store(first, 'Sol Måne', { flags: ['ended'], strokes: { gull: [[1, 2]] } });
+    const next = s.createResearcher('Sol-Måne');
+    assert.notEqual(first, next);
+    const reopened = createSave();
+    assert.equal(reopened.last(), next);
+    assert.deepEqual(reopened.load(first).data.strokes, { gull: [[1, 2]] });
+    assert.equal(reopened.load(next), null);
+    assert.deepEqual(reopened.loadProfile(next).data.completedAdventures, []);
+    assert.deepEqual(reopened.slots().map(p => p.label), ['Sol Måne', 'Sol-Måne']);
+});
+
+test('creating a researcher preserves even unindexed, unreadable and legacy slots', () => {
+    store.set('skoldhast.v2.slot.r--', '{broken');
+    store.set('skoldhast.v1.slot.r---2', JSON.stringify({ label: '🌊', flags: ['intro_done'] }));
+    const s = createSave();
+    assert.equal(s.createResearcher('🌞'), 'r---3');
+    assert.equal(store.get('skoldhast.v2.slot.r--'), '{broken');
+    assert.equal(s.load('r---2').data.label, '🌊');
+});
+
+test('word codes accept Swedish letters pasted as separate combining characters', () => {
+    assert.equal(codeToChapter(WORD_CODES[1].normalize('NFD')), 1);
+});
+
+test('loss of read access mid-game puts new researchers in memory without replacing anyone on disk', t => {
+    const s = createSave();
+    s.store('r-sol', 'Sol', { flags: ['intro_done'], checkpoint: 'viken' });
+    const old = store.get('skoldhast.v2.slot.r-sol');
+    t.mock.method(window.localStorage, 'getItem', () => { throw new Error('denied'); });
+    const id = s.createResearcher('Sol');
+    assert.equal(s.available, false);
+    assert.equal(s.loadProfile(id).data.label, 'Sol');
+    assert.equal(s.store(id, 'Sol', { flags: ['intro_done'] }), false);
+    assert.equal(store.get('skoldhast.v2.slot.r-sol'), old);
+});

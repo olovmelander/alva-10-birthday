@@ -14,8 +14,8 @@ import { STEP, snapshot, HL, C } from '../../src/sim.mjs';
 import { createFrameGuard } from '../../src/frame-guard.mjs';
 import { createInput, upMeansHop } from '../../src/input.mjs';
 import { createPressQueue } from '../../src/presses.mjs';
-import { createSave } from '../../src/save.mjs';
-import { ADVENTURES, FIRST_ADVENTURE, adventureStatus } from '../../src/adventures.mjs';
+import { createSave, defaultSettings } from '../../src/save.mjs';
+import { ADVENTURES, FIRST_ADVENTURE, adventureStatus, preferredAdventure } from '../../src/adventures.mjs';
 import { createAssets } from '../../src/assets.mjs';
 import { UI as BOOK, ADVENTURE_UI, CAPTIONS } from '../../src/content/sv.mjs';
 import { createGame as createLogic } from './game.mjs';
@@ -30,20 +30,20 @@ import { CHECKPOINTS, LIGHT_TOTAL } from './content/world.mjs';
 import { createPuzzleState, puzzleFeedback, travelPlaces } from './puzzles.mjs';
 
 export const ADVENTURE_ID = 'adventure-3';
-const DEFAULT_SETTINGS = { help: 'ask', holdGallop: false, followFinger: false, holdToHide: false, bigText: false, lessMotion: false, music: 0.8, sfx: 0.9, voice: 1 };
 // the music of each page (src/audio.mjs areas): sparse on the Moon, wide among the stars, rolling on the ring,
 // nothing at all in the white hole (section 16, "Sound"); the great gallop has the whole of it
 const AREA = { mane: 'moon', stjarn: 'stars', ring: 'ring', sudd: 'white', vinter: 'gallop' };
 const REMIND_AFTER = 45;
 
 export function createGame({ host = document.body, assetBase = './skoldhast/', saver: sharedSaver, adventureId = ADVENTURE_ID, slotId,
-    onChooseAdventure, onSlotChange, onRestart, onClose, preview = false } = {}) {
+    onChooseAdventure, onSlotChange, onRestart, onClose } = {}) {
     let state = 'closed';
     let el = null, app = null, assets = null, G = null, view = null, ui = null, input = null, audio = null, story = null, table = null, pictures = null, voice = null;
     let lightsLanded = 0;
     let raf = 0, last = 0, acc = 0, paused = false, mode = 'title';
     let slot = { id: 'alva', label: BOOK.slotAlva };
-    let settings = { ...DEFAULT_SETTINGS, lessMotion: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches };
+    const defaults = defaultSettings();
+    let settings = { ...defaults };
     let inputDevice = 'keys';
     let listeners = null, removeTitle = null, hydrating = false, endingNavigation = null;
     let selectedSlotId = slotId;
@@ -240,7 +240,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         if (lastId) slot = { id: lastId, label: slotList().find((s) => s.id === lastId)?.label || lastId };
         const loaded = saver.load(slot.id, adventureId);
         const profile = saver.loadProfile(slot.id)?.data;
-        if (profile?.settings) settings = { ...DEFAULT_SETTINGS, ...profile.settings };
+        if (profile?.settings) settings = { ...defaults, ...profile.settings };
         applySettings();
         removeTitle?.();
         removeTitle = ui.title({
@@ -249,17 +249,21 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             onAdventures: () => chooseAdventure(),
             onBegin: () => { resumeAudio(); newGame(); },
             onContinue: () => { resumeAudio(); continueGame(loaded.data); },
-            onSwitch: (done) => ui.slotPicker(slotList(), (id) => { done(); pickSlot(id); }, () => { done(); showTitle(); })
+            onSwitch: (done) => ui.slotPicker(slotList(), (id) => { done(); pickSlot(id); }, (name) => {
+                done();
+                if (onChooseAdventure) onChooseAdventure(FIRST_ADVENTURE, saver.createResearcher(name));
+                else showTitle();
+            })
         });
         if (loaded?.corrupt) ui.toast(BOOK.badSave, 5000);
     }
     function pickSlot(id) {
         const profile = saver.loadProfile(id)?.data;
-        const playable = adventureStatus(adventureId, profile).playable || preview;
-        if (!playable && onChooseAdventure) { onChooseAdventure(FIRST_ADVENTURE, id); return; }
+        const preferred = preferredAdventure(profile);
+        if (preferred !== adventureId && onChooseAdventure) { onChooseAdventure(preferred, id); return; }
         slot = { id, label: slotList().find((q) => q.id === id)?.label || id };
         selectedSlotId = id; onSlotChange?.(id);
-        settings = { ...DEFAULT_SETTINGS, ...(profile?.settings || {}) };
+        settings = { ...defaults, ...profile?.settings };
         applySettings();
         const loaded = saver.load(id, adventureId);
         if (loaded?.data?.flags?.includes('b:arrive')) continueGame(loaded.data); else newGame();
@@ -334,7 +338,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         removeTitle = null;
         hydrating = true;
         resetLogic();
-        if (data.settings) settings = { ...DEFAULT_SETTINGS, ...data.settings };
+        if (data.settings) settings = { ...defaults, ...data.settings };
         applySettings();
         if (data.strokes?.flame) {
             strokes = { flame: flamePoints(data.strokes.flame), flameColor: flameColor(data.strokes.flameColor) };

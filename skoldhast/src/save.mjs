@@ -48,15 +48,33 @@ function storage() {
     }
 }
 
+// A new researcher and older profiles without a toggle follow this device.
+export function defaultSettings() {
+    return { help: 'ask', holdGallop: false, followFinger: false, holdToHide: false, bigText: false,
+        lessMotion: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+        music: 0.8, sfx: 0.9, voice: 1 };
+}
+
+function emptyProfile(label) {
+    return { v: SAVE_VERSION, contentVersion: CONTENT_VERSION, label, updated: Date.now(),
+        settings: {}, activeAdventure: FIRST_ADVENTURE, completedAdventures: [], adventures: {} };
+}
+
 export function createSave() {
-    const { ls, available } = storage();
+    let { ls, available } = storage();
     const memory = new Map();
     const read = (k) => {
-        try {
-            const raw = memory.has(k) ? memory.get(k) : ls?.getItem(k);
-            if (raw === null || raw === undefined) return null;
-            return JSON.parse(raw) ?? undefined;
+        let raw;
+        try { raw = memory.has(k) ? memory.get(k) : ls?.getItem(k); }
+        catch {
+            // Access was revoked while playing. Never overwrite an unreadable
+            // profile or treat every possible new name as a damaged save.
+            ls = null;
+            available = false;
+            return null;
         }
+        if (raw === null || raw === undefined) return null;
+        try { return JSON.parse(raw) ?? undefined; }
         catch { return undefined; }
     };
     const write = (k, v, persist = true) => {
@@ -136,7 +154,7 @@ export function createSave() {
     }
 
     return {
-        available,
+        get available() { return available; },
         slots() {
             return index().slots.flatMap((id) => {
                 const result = loadProfile(id);
@@ -150,6 +168,15 @@ export function createSave() {
         },
         last() { return index().last; },
         loadProfile,
+        // A name is a display label. Different names can share a slug, and a
+        // previous write may have saved a profile but failed to update the index.
+        createResearcher(label) {
+            const base = 'r-' + label.normalize('NFC').toLowerCase().replace(/[^a-zåäö0-9]+/g, '-').slice(0, 16);
+            let id = base;
+            for (let n = 2; loadProfile(id); n++) id = base + '-' + n;
+            saveProfile(id, emptyProfile(label));
+            return id;
+        },
         /** Load one adventure, with the player's shared settings and name. */
         load(id, adventureId = FIRST_ADVENTURE) {
             const result = loadProfile(id);
@@ -162,8 +189,7 @@ export function createSave() {
             if (!getAdventure(adventureId) || !record(state) || !Array.isArray(state.flags)) return false;
             const existing = loadProfile(id);
             if (existing?.corrupt) return false;
-            const profile = existing?.data || { v: SAVE_VERSION, contentVersion: CONTENT_VERSION,
-                settings: {}, completedAdventures: [], adventures: {} };
+            const profile = existing?.data || emptyProfile(id);
             const data = migrate(state);
             profile.label = typeof label === 'string' ? label : (profile.label || id);
             profile.updated = Date.now();
@@ -219,7 +245,7 @@ function migrate(d) {
 /** Normalise a typed word code and find which chapter it restores (or 0). */
 export function codeToChapter(text) {
     // MAS, mås and MÅS are the same word (a keyboard without å, or a hurried hand)
-    const norm = (s) => s.toUpperCase().replace(/[ÅÄ]/g, 'A').replace(/Ö/g, 'O').replace(/[^A-Z]+/g, ' ').trim().replace(/\s+/g, ' ');
+    const norm = (s) => s.normalize('NFC').toUpperCase().replace(/[ÅÄ]/g, 'A').replace(/Ö/g, 'O').replace(/[^A-Z]+/g, ' ').trim().replace(/\s+/g, ' ');
     const t = norm(text || '');
     for (const [n, code] of Object.entries(WORD_CODES)) if (norm(code) === t) return Number(n);
     return 0;

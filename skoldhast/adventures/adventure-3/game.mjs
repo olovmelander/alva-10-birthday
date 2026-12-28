@@ -36,6 +36,19 @@ const REACH_MAX = 700; // the fastest a Moon jump is hurried toward the rock the
 const LEDGE_REACH = 0.5 * HL; // a shell hidden in the air this near the ledge (M4) drops onto it
 const FLOAT_MAX = 820, FLOAT_ACCEL = 1700;
 
+// Only used for a retired or damaged bookmark. Valid backtracking stays intact.
+function recoveryCheckpoint(flags) {
+    if (flags.has('ended') || flags.has('moon_whole')) return 'home';
+    if (flags.has('b:landed')) return 'westRim';
+    if (flags.has('ride_done')) return 'cometHead';
+    if (flags.has('ride')) return 'tailTip';
+    if (flags.has('bridge_crossed') || flags.has('self_drawn')) return 'crumbs';
+    if (flags.has('rocket_gone') || flags.has('visited_sudd')) return 'whiteEdge';
+    if (flags.has('visited_ring')) return 'icedock';
+    if (flags.has('visited_stjarn')) return 'dock';
+    return 'start';
+}
+
 export function createGame() {
     const listeners = new Map();
     const timers = [];
@@ -182,7 +195,15 @@ export function createGame() {
             G.flags.clear();
             for (const f of data.flags || []) G.flags.add(f);
             G.frozen = null;
-            G.checkpoint = CHECKPOINTS[data.checkpoint] ? data.checkpoint : 'start';
+            G.checkpoint = typeof data.checkpoint === 'string' && Object.hasOwn(CHECKPOINTS, data.checkpoint)
+                ? data.checkpoint : recoveryCheckpoint(G.flags);
+            // Older profiles default a missing checkpoint to the launch site.
+            // There is no way back from there while Suddet has the rocket.
+            if (G.checkpoint === 'start' && G.flags.has('rocket_gone') && !G.flags.has('ended')) {
+                G.checkpoint = recoveryCheckpoint(G.flags);
+            }
+            // The first save on the comet used to precede the ride flag.
+            if (G.checkpoint === 'tailTip' && G.flags.has('tenth_drawn') && !G.flags.has('ended')) G.flags.add('ride');
             // Older saves could fire in the last stride of the automatic
             // gallop. Complete that landing before constructing the terrain.
             if (G.checkpoint === 'fog' && ['dent1', 'dent2', 'dent3'].every(f => G.flags.has(f))) G.flags.add('dent4');
@@ -192,7 +213,7 @@ export function createGame() {
             G.goto(cp.scene, cp.spot || cp.at);
         },
         setCheckpoint(name) {
-            if (!CHECKPOINTS[name] || G.checkpoint === name) return;
+            if (!Object.hasOwn(CHECKPOINTS, name) || G.checkpoint === name) return;
             G.checkpoint = name;
             G.emit('checkpoint', { id: name });
         },

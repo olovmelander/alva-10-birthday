@@ -334,6 +334,19 @@ export function createGuide(root, { img, portrait, speakerName = (who) => NAMES[
             x = left >= 8 ? left : btns.left - r.left - bw - 10;
         }
         x = clamp(x, 8, W - bw - 8); y = clamp(y, Math.min(minTop, H - bh - 8), H - bh - 8);
+        // A spoken thought must stay readable above the horse. If the action
+        // card crosses it, borrow the goal's space on a tall screen. Otherwise
+        // let the instruction wait. Offsets ignore the shift, so it cannot flicker.
+        if (!contextEl.hidden) {
+            const left = contextEl.offsetLeft, start = contextEl.offsetTop, height = contextEl.offsetHeight;
+            const crosses = x + bw + 6 > left && x < left + contextEl.offsetWidth + 6 &&
+                y + bh + 6 > start && y < start + height + 6;
+            const slot = Math.max(76, top.offsetTop);
+            const fits = crosses && H > W && slot + height + 6 <= y;
+            layer.classList.toggle('sk-borrow-goal', fits);
+            layer.classList.toggle('sk-defer-help', crosses && !fits);
+            if (fits) contextEl.style.setProperty('--sk-help-shift', (slot - start) + 'px');
+        }
         thinkEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
         // two little dots from the bubble towards the head, the last one just above it (aimed at the head itself, the
         // small dot sat on the sköldhäst's forehead, 6 November)

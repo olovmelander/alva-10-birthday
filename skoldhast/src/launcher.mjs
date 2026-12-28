@@ -1,6 +1,6 @@
 /* Series entry point. Each adventure owns its runtime; only profiles and
  * settings cross the boundary. Unreleased adventures never load their module. */
-import { ADVENTURES, FIRST_ADVENTURE, adventureStatus, previewIds, withPreview } from './adventures.mjs';
+import { ADVENTURES, adventureStatus, preferredAdventure, previewIds, withPreview } from './adventures.mjs';
 import { createSave } from './save.mjs';
 
 export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave(),
@@ -92,7 +92,7 @@ export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave
         const slotId = selectedSlot || saver.last() || 'alva';
         const profile = saver.loadProfile(slotId)?.data;
         const id = preview[0] && eligible(preview[0], slotId) ? preview[0]
-            : eligible(profile?.activeAdventure, slotId) ? profile.activeAdventure : FIRST_ADVENTURE;
+            : preferredAdventure(profile, catalogue);
         return track(launch(id, slotId));
     }
 

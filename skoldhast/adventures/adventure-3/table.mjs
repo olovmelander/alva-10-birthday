@@ -25,7 +25,7 @@ import { pencilStyle, pencilPixi } from '../../src/pencil-style.mjs';
 import { starHorse, starPositions, NECK, telescope } from './star-picture.mjs';
 import { createTukan, createHatchling } from '../adventure-2/characters.mjs';
 import { createKlo } from '../../src/klo.mjs';
-import { simplifyStroke } from '../../src/drawing-geometry.mjs';
+import { savedStrokePoints } from '../../src/drawing-geometry.mjs';
 import * as C3 from './characters.mjs';
 import * as SV from './content/sv.mjs';
 
@@ -55,11 +55,7 @@ export const FLAME_PENCILS = Object.freeze([
 // the pencils' names (WORDS.flameColors wins when the words have them)
 const FLAME_LABELS = { orange: 'Orange', yellow: 'Gul', red: 'Röd', pink: 'Rosa', blue: 'Blå' };
 export const flameColor = (value) => (FLAME_PENCILS.some(p => p.id === value) ? value : 'orange');
-export function flamePoints(points) {
-    if (!Array.isArray(points)) return [];
-    const finite = points.filter(p => Array.isArray(p) && p.length >= 2 && p.slice(0, 2).every(v => Number.isFinite(v) && Math.abs(v) <= 10000)).map(p => p.slice(0, 2));
-    return simplifyStroke(finite, 200);
-}
+export const flamePoints = savedStrokePoints;
 function path(ctx, points, closed = false) {
     ctx.beginPath(); ctx.moveTo(...points[0]);
     for (let i = 1; i < points.length - 1; i++) ctx.quadraticCurveTo(...points[i], (points[i][0] + points[i + 1][0]) / 2, (points[i][1] + points[i + 1][1]) / 2);

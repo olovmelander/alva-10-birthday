@@ -47,10 +47,14 @@ try {
     unblock();
     await page.waitForSelector('#opening .retry');
     await checkLayout('error', '#opening');
+    await page.route('**/assets/manifest.json', route => route.fulfill({ status: 503, body: 'Offline' }), { times: 1 });
     await tap('#opening .retry');
+    await page.waitForSelector('.sk-message .primary');
+    assert.equal(await page.locator('.sk-title').count(), 0, 'a missing manifest must not open a pictureless book');
+    await tap('.sk-message .primary');
     await page.waitForSelector('.sk-title .primary');
     assert.ok(await page.locator('#opening').isHidden());
-    console.log('The book opens after a failed download and retry.');
+    console.log('The book opens after retrying both the launcher and the art manifest.');
 
     await page.getByText('Jag har en kod').tap();
     await page.fill('.sk-code-input', 'KELP MÅS SKAL');
@@ -84,11 +88,19 @@ try {
     assert.ok(await savedAt() > before, 'the successful retry actually rewrote the save');
     console.log('Stay, try again, persist the checkpoint and return to the ticket.');
 
+    // A damaged point in an old drawing cannot keep the whole journey from loading.
+    await page.evaluate(() => {
+        const key = 'skoldhast.v2.slot.alva';
+        const data = JSON.parse(localStorage.getItem(key));
+        data.adventures[data.activeAdventure].strokes = { gull: [[10, 7], null, {}, [8, 3], [1e9, 8]] };
+        localStorage.setItem(key, JSON.stringify(data));
+    });
     await page.goto(base + 'dev/play.html?debug');
     const resume = page.locator('.sk-title .primary');
     assert.match(await resume.innerText(), /Fortsätt/);
     await resume.tap();
     await play();
+    assert.deepEqual(await page.evaluate(() => window.__skoldhast.debug.G.userStrokes.gull), [[10, 7], [8, 3]]);
     await tap('.sk-pause-btn');
     await exit();
     await page.waitForURL(ticket);

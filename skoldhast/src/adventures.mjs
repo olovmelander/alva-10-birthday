@@ -28,6 +28,10 @@ export function adventureStatus(id, profile, catalogue = ADVENTURES) {
     };
 }
 
+export function preferredAdventure(profile, catalogue = ADVENTURES) {
+    return adventureStatus(profile?.activeAdventure, profile, catalogue).playable ? profile.activeAdventure : FIRST_ADVENTURE;
+}
+
 /**
  * Adventures to try before they are released, without their unlock: the dev page
  * and the ticket page take `?adventure=2` (or `#adventure=2`). Nothing is saved

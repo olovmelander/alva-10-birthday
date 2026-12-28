@@ -40,6 +40,13 @@ export function simplifyStroke(points, maxPoints = 200, tolerance = 0.0015) {
     return out;
 }
 
+// The gull, clouds and rocket flame all share this format in older drawings.
+export function savedStrokePoints(points) {
+    if (!Array.isArray(points)) return [];
+    const finite = points.filter(p => Array.isArray(p) && p.length >= 2 && p.slice(0, 2).every(v => Number.isFinite(v) && Math.abs(v) <= 10000)).map(p => p.slice(0, 2));
+    return simplifyStroke(finite, 200);
+}
+
 /** Taps credit one point; a continuous segment credits every checkpoint it actually crosses. */
 export function createTrace(initial, { stopAt, allowReverse = false, tapRadius = 44, initialProgress = 0 } = {}) {
     let anchors = initial.map(p => p.slice()), progress = 0, reversed = false, previous = null, saved = null;

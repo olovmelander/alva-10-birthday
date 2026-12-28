@@ -1,3 +1,17 @@
+## Returning to the right story
+
+[Full audit and repeatable checks](../docs/skoldhast/full-audit.md) · [The stone before and after](../docs/skoldhast/shots/recovery/stone.webp) · [Portrait](../docs/skoldhast/shots/recovery/390x844.webp) · [Landscape](../docs/skoldhast/shots/recovery/844x390.webp) · [Desktop](../docs/skoldhast/shots/recovery/1440x900.webp)
+
+- The first bookmark on the comet now starts the gallop. Previously interrupted arrivals recover too. Old bookmark names have a safe fallback in each book. A missing bookmark can no longer strand a player after the sea line or the disappearance of the rocket.
+- Ny forskare works from all three books. Similar names keep separate saves and switching researchers follows the selected player's adventure. An existing first-book save gets a confirmation before a chapter code replaces it. Creating a researcher respects the device's reduced motion setting.
+- The explanation of the pinned grass path stays readable alongside the push instruction. If both cannot fit, the instruction briefly waits. The existing dialogue, acting and puzzle solutions are unchanged.
+- The art list can be retried after an HTTP error. Drawings with damaged points no longer block a return to the shore. If access to browser storage disappears, the session can continue in memory.
+- All 576 tests passed, including a round trip through all 50 checkpoint names. The extra resume audit replayed 204 distinct snapshots in three variants each. Chromium checks covered all three titles, both text sizes, the complete voice inventory, the first ending and unlocks, puzzle controls, rotation and the last drawing. See the audit for commands and limits.
+- Next, try the downhill run, Blixtbron and the comet with a first-time player on physical phones. Browser emulation cannot measure how those moments feel under a thumb. No known progression blocker remains in the tested routes.
+- Frågor till Pappa. No decision needed. This is a private review build.
+
+---
+
 ## Seeing the next obstacle on a phone
 
 [Portrait before and after](../docs/skoldhast/shots/camera/390x844.webp) · [Landscape](../docs/skoldhast/shots/camera/844x390.webp) · [Desktop](../docs/skoldhast/shots/camera/1440x900.webp)
