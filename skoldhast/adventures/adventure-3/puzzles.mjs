@@ -26,7 +26,7 @@
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
 import { CONTEXT, FEEDBACK } from './content/sv.mjs';
-import { LIGHT_IDS, TRAVEL } from './content/world.mjs';
+import { CONSTELLATION, LIGHT_IDS, TRAVEL } from './content/world.mjs';
 
 const TOUCH = 0.85 * HL;
 const TALK = 2.6 * HL;
@@ -36,6 +36,7 @@ const OUTLINE_PARTS = 12;
 
 export function createPuzzleState() {
     return {
+        joinedStars: 0,      // finished strokes in the numbered constellation
         box: null,           // M1: the cereal box's x on the shelf (null = at its start)
         boxFall: null,       // { t } while it sinks down to Nova's bed
         angryUntil: -1,      // M3: Nova's lamps are red (and light the dark) until this time
@@ -364,6 +365,10 @@ export function travelPlaces(G) {
 }
 
 export function restorePuzzles(G, puz) {
+    // A count cannot advance the story, and an earlier scene cannot seed the drawing.
+    const stars = puz.joinedStars;
+    G.puz.joinedStars = G.flags.has('moon_whole') && G.flags.has('lights_home') && G.flags.has('gold') &&
+        !G.flags.has('constellation') && Number.isInteger(stars) && stars > 0 && stars <= CONSTELLATION.length ? stars : 0;
     G.puz.box = Number.isFinite(puz.box) ? puz.box : null;
     G.puz.ice = Number.isFinite(puz.ice) ? puz.ice : null;
     G.puz.ride = Number.isFinite(puz.ride) ? puz.ride : 0;

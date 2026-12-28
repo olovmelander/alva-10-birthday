@@ -1,3 +1,16 @@
+## Returning to the last star
+
+[Release checks and playtest plan](../docs/skoldhast/release-check.md) · [Phone portrait](../docs/skoldhast/shots/release/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/release/844x390.webp) · [Desktop](../docs/skoldhast/shots/release/1440x900.webp)
+
+- The new `skoldhast/` route opens the book directly with normal adventure unlocks. Its illustrated cover works independently of the game styles. A failed download offers another attempt and a link back to the ticket. The previous `dev/play.html` link also returns to the ticket on exit. A renderer retry stays in the requested adventure.
+- All three adventures warn when writing the profile or player index fails. The pause sheet offers to stay, retry or leave. Successful saves clear the warning. Closing a tab can still lose changes if storage is unavailable.
+- At the crater, a gold star replaces each numbered dot. A white ring identifies the next one. After each finished stroke the last adventure saves an optional `puz.joinedStars` count. Restoring a partial picture skips Alva’s introduction to that drawing. Redrawing clears the count. Completing it keeps the original story flag. The unlock rules, recorded dialogue and earlier saves stay intact.
+- All 553 tests passed. Chromium recovered from a blocked download, missing adventure stylesheet and full storage. It reopened the picture at nine stars after a reload and rotation, then saved the tenth. The ticket, old links, selector, migration, replay, drawing, pause and settings checks passed. The ticket still requests 131 files for first play, about 2.40 MB with the budget test’s compression estimate.
+- Next, try interruptions on physical phones and watch a first-time player at the bridge, Orion and the crater. The browser checks use simulated screen sizes. A stroke interrupted before the player lifts their finger may need to be repeated.
+- Frågor till Pappa. No decision needed for this local build. The live version is unchanged.
+
+---
+
 ## Reading the controls and the weather
 
 [Phone portrait](../docs/skoldhast/shots/interface/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/interface/844x390.webp) · [Desktop](../docs/skoldhast/shots/interface/1440x900.webp)

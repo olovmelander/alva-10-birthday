@@ -84,10 +84,11 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     }
     function loadStyle() {
         if (document.querySelector('link[data-skoldhast-a3]')) return Promise.resolve();
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet'; link.href = new URL('./a3.css', import.meta.url).href; link.dataset.skoldhastA3 = '';
-            link.onload = link.onerror = () => resolve();
+            link.onload = resolve;
+            link.onerror = () => { link.remove(); reject(new Error(link.href)); };
             document.head.appendChild(link);
         });
     }
@@ -361,6 +362,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         if (!g?.anchors?.length) return;
         ui.showControls(false); ui.guide.show(false); ui.keyPrompt(null);
         await ui.draw({ prompt, getGeometry: bounds => view.drawGuide(kind, bounds), numbers: !!g.numbers,
+            initialProgress: o.initialProgress, onProgress: o.onProgress, traceHint: o.traceHint, progressLabel: o.progressLabel,
             allowReverse: !!o.allowReverse, color: o.color || '#d9b43c', width: o.width || 5, dotRadius: o.dot || 12 });
         if (kind !== 'constellation') ui.showControls(true);
     }
@@ -388,7 +390,15 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 audio?.sfx?.('sparkle');
                 return view.fx('drawn', { kind: 'star' });
             case 'constellationDraw':
-                await drawWith('constellation', WORDS.drawConstellation, { color: '#e9b949', width: 4.5, dot: 13 });
+                await drawWith('constellation', WORDS.drawConstellation, {
+                    color: '#e9b949', width: 4.5, dot: 13, initialProgress: G.puz.joinedStars,
+                    traceHint: WORDS.constellationHint, progressLabel: WORDS.constellationProgress,
+                    onProgress(count) {
+                        if (G.puz.joinedStars === count) return;
+                        G.puz.joinedStars = count;
+                        saveNow();
+                    }
+                });
                 audio?.stinger?.('discovery');
                 audio?.melodyPhrase?.(12, { inst: 'harm' });
                 return view.fx('drawn', { kind: 'constellation' });
@@ -439,7 +449,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     function saveNow(o = {}) {
         if (hydrating || !G || !G.flags.has('b:arrive')) return;
         const data = G.serialize();
-        saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        const saved = saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        ui?.saveResult(saved);
+        return saved;
     }
 
     // --------------------------------------------------------------------------------
@@ -664,6 +676,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 ui.toast(WORDS.stuckDone, 2200);
                 resume();
             },
+            saveProgress: () => saveNow(),
             quit: () => close(),
             chooseAdventure: () => chooseAdventure(),
             getSettings: () => settings,

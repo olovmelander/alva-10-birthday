@@ -99,3 +99,21 @@ test('Mira’s moon can be traced in either direction from the same first dot, i
         assert.equal(trace.complete, true);
     }
 });
+
+test('numbered dots resume after a lift and reflow, with cancellation and restart still available', () => {
+    const path = [[40, 100], [140, 50], [240, 100], [340, 50]];
+    const trace = createTrace(path, { initialProgress: 2 });
+    assert.equal(trace.progress, 2);
+    trace.setAnchors(path.map(([x, y]) => [y, x]));
+    assert.equal(trace.begin([100, 240]), 1);
+    trace.cancel();
+    assert.equal(trace.progress, 2);
+    trace.begin([100, 240]);
+    trace.move([50, 340]);
+    trace.end();
+    assert.ok(trace.complete);
+    trace.reset();
+    assert.equal(trace.progress, 0);
+    for (const initialProgress of [-2, 1.5, '1', 5]) assert.equal(createTrace(path, { initialProgress }).progress, 0);
+    assert.equal(createTrace(path, { initialProgress: 1, allowReverse: true }).progress, 0);
+});

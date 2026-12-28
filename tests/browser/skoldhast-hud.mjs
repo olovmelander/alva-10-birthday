@@ -20,7 +20,7 @@ try {
         const host = document.querySelector('.sk-root');
         host.replaceChildren();
         const handlers = {
-            chooseAdventure() {}, getSettings: () => ({ help: 'ask', music: .8, sfx: .9, voice: 1, bigText: true }),
+            saveProgress: () => false, chooseAdventure() {}, getSettings: () => ({ help: 'ask', music: .8, sfx: .9, voice: 1, bigText: true }),
             setSetting() {}
         };
         window.views = [createUI, createA2UI, createA3UI].map(create => {
@@ -124,8 +124,24 @@ try {
     assert.equal(await page.locator('.sk-volume').first().textContent(), '75%');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.sk-panel').isVisible(), false);
+    await page.evaluate(() => window.views[2].pauseMenu());
+    const goal = page.locator('.sk-pause-goal');
+    const before = await goal.textContent();
+    await page.evaluate(() => window.views[2].saveResult(false));
+    assert.equal(await goal.textContent(), UI.unsaved);
+    await page.evaluate(() => window.views[2].saveResult(true));
+    assert.equal(await goal.textContent(), before);
+    await page.locator('.sk-pause .quiet').tap();
+    assert.equal(await page.locator(':focus').textContent(), UI.resume);
+    assert.equal(await page.locator('.sk-panel').getAttribute('aria-label'), UI.unsaved);
+    await checkLayout('.sk-save-check');
+    await page.getByText(UI.retrySave).tap();
+    assert.equal(await page.locator('.sk-save-check .sk-ask-q').textContent(), UI.saveFailed);
+    await checkLayout('.sk-save-check');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.sk-panel').isVisible(), false);
     assert.deepEqual(errors, []);
-    console.log('Three returning-player titles, touch controls, phase clocks, pause and settings passed at five sizes.');
+    console.log('Three returning-player titles, touch controls, phase clocks, pause, save warnings and settings passed at five sizes.');
 } finally {
     await browser.close();
     server.close();

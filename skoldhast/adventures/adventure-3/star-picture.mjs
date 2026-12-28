@@ -15,7 +15,9 @@ export function tracingRect(width, { top, bottom }) {
     const xs = CONSTELLATION.map(([u]) => u), ys = CONSTELLATION.map(([, v]) => v);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const ratio = SKY_BOX.h / SKY_BOX.w;
-    const w = Math.min(880, (width - 48) / (x1 - x0), Math.max(70, bottom - top - 48) / ((y1 - y0) * ratio));
+    const room = bottom - top;
+    const inset = Math.min(34, Math.max(24, (room - 108) / 2));
+    const w = Math.min(880, (width - 68) / (x1 - x0), Math.max(70, room - 2 * inset) / ((y1 - y0) * ratio));
     const h = w * ratio;
     return { x: (width - (x0 + x1) * w) / 2, y: (top + bottom - (y0 + y1) * h) / 2, w, h };
 }

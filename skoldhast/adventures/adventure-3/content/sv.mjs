@@ -47,7 +47,9 @@ export const WORDS = {
     drawFlame: 'Rita raketens eld med Miras penna!',
     drawFin: 'Rita fenan igen med Miras penna! Sned ska den vara.',
     drawStar: 'Rita stjärnan igen med Alvas penna! Sned får den vara.',
-    drawConstellation: 'Rita stjärnbilden med Alvas penna! Följ stjärnorna från ett till tio.',
+    drawConstellation: 'Rita stjärnbilden med Alvas guldpenna!',
+    constellationHint: 'Tryck eller dra till stjärnan med vit ring.',
+    constellationProgress: (done, total) => `${done} av ${total} stjärnor`,
     pages: { mane: 'Månen', stjarn: 'Stjärnbildsfältet', ring: 'Ringplaneten', sudd: 'Det vita hålet', vinter: 'Vintergatan' },
     places: {
         westRim: 'Västra kanten', landing: 'Landningsplatsen', crater: 'Novas krater', jumps: 'Hoppfälten', deep: 'Djupa kratern',

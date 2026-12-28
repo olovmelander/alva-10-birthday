@@ -226,7 +226,8 @@ export function createGame() {
 
     function savePuz() {
         const P = G.puz;
-        return { box: P.box, ice: P.ice, ride: Math.round(P.ride), belt: [...P.belt], bridgeRubs: P.bridgeRubs };
+        return { box: P.box, ice: P.ice, ride: Math.round(P.ride), belt: [...P.belt], bridgeRubs: P.bridgeRubs,
+            ...(P.joinedStars ? { joinedStars: P.joinedStars } : {}) };
     }
 
     function inSpace() {

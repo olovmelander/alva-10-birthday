@@ -84,10 +84,11 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     }
     function loadStyle() {
         if (document.querySelector('link[data-skoldhast-a2]')) return Promise.resolve();
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet'; link.href = new URL('./a2.css', import.meta.url).href; link.dataset.skoldhastA2 = '';
-            link.onload = link.onerror = () => resolve();
+            link.onload = resolve;
+            link.onerror = () => { link.remove(); reject(new Error(link.href)); };
             document.head.appendChild(link);
         });
     }
@@ -399,7 +400,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     function saveNow(o = {}) {
         if (hydrating || !G || !G.flags.has('b:arrive')) return;
         const data = G.serialize();
-        saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        const saved = saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        ui?.saveResult(saved);
+        return saved;
     }
 
     // --------------------------------------------------------------------------------
@@ -612,6 +615,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 ui.toast(WORDS.stuckDone, 2200);
                 resume();
             },
+            saveProgress: () => saveNow(),
             quit: () => close(),
             chooseAdventure: () => chooseAdventure(),
             getSettings: () => settings,

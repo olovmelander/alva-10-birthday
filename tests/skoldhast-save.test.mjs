@@ -278,3 +278,21 @@ test('chapter availability comes from the running release and cannot be injected
     full.restore({ flags: ['intro_done'], checkpoint: 'start' });
     assert.ok(full.has('chapter2_available'), 'loading an older save does not erase released land');
 });
+
+test('a failed index write keeps a new player in session and reports failure until a complete retry', () => {
+    const s = createSave();
+    const data = { checkpoint: 'steppe', flags: ['intro_done'] };
+    const write = window.localStorage.setItem;
+    window.localStorage.setItem = (key, value) => {
+        if (key === 'skoldhast.v2.index') throw new Error('full');
+        write(key, value);
+    };
+    try {
+        assert.equal(s.store('mira', 'Mira', data), false);
+        assert.equal(s.last(), 'mira');
+        assert.equal(s.load('mira').data.checkpoint, 'steppe');
+        assert.equal(createSave().last(), null);
+    } finally { window.localStorage.setItem = write; }
+    assert.equal(s.store('mira', 'Mira', data), true);
+    assert.equal(createSave().last(), 'mira');
+});

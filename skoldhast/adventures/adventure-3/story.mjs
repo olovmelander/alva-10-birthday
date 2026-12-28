@@ -807,8 +807,9 @@ export function createStory(G, io) {
                 G.flag('gold');
             }
             if (!F.has('constellation')) {
-                await say(STORY.constellation);
+                if (!G.puz.joinedStars) await say(STORY.constellation);
                 await fx('constellationDraw', {});
+                G.puz.joinedStars = 0;
                 G.flag('constellation');
                 io.save?.();
             }

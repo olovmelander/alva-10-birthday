@@ -84,3 +84,22 @@ for (const [name, create, flags, checkpoint] of [['forest', forest, nest, 'nest'
         assert.ok(!after.effects.includes('epilogue') && !after.effects.includes('ending'));
     });
 }
+
+test('the last drawing keeps the joined stars through a reload and clears them after the reveal', async () => {
+    const flags = [...crater, 'lights_home', 'gold'];
+    const r = space();
+    const restore = (joinedStars, stage = flags) => {
+        r.G.restore({ flags: stage, checkpoint: 'home', puz: { joinedStars } });
+        return r.G.puz.joinedStars;
+    };
+    for (const value of [undefined, -1, 1.1, 11, '9']) assert.equal(restore(value), 0);
+    assert.equal(restore(9, crater), 0);
+    assert.equal(restore(9, [...flags, 'constellation']), 0);
+    assert.equal(restore(10), 10, 'the last stroke may finish just before the reveal');
+    assert.equal(restore(9), 9);
+    const q = await resume(space, r.G.serialize());
+    assert.equal(q.before.get('constellationDraw').puz.joinedStars, 9);
+    assert.ok(!q.log.some(e => e.kind === 'say' && e.lines[0][1] === STORY.constellation[0][1]));
+    assert.ok(!q.before.get('supernova').puz.joinedStars);
+    assert.ok(q.has('constellation') && q.has('telescope') && q.has('ended'));
+});

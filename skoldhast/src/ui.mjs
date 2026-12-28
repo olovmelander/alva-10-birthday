@@ -396,6 +396,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
 
     // toasts (pencil notes that fade)
     const toasts = el('div', 'sk-toasts');
+    toasts.setAttribute('aria-live', 'polite');
     root.appendChild(toasts);
     function toast(text, ms = 2600) {
         if (!text) return;
@@ -803,6 +804,24 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
     }
 
     // --- pause ----------------------------------------------------------------------
+    // A browser can run out of space long after the title's storage probe.
+    // Speak once on a change, and keep the warning on the pause sheet.
+    let lastSaveOK = true;
+    function updatePauseGoal(head) {
+        head.querySelector('.sk-pause-goal')?.remove();
+        const mission = root.querySelector('.sk-goal:not(.empty) .sk-goal-label')?.textContent;
+        if (!lastSaveOK) head.append(el('span', 'sk-pause-goal sk-save-warning', UI.unsaved));
+        else if (mission && mission !== UI.goalLabel) head.append(el('span', 'sk-pause-goal', mission));
+    }
+    function saveResult(saved) {
+        if (typeof saved !== 'boolean' || lastSaveOK === saved) return;
+        lastSaveOK = saved;
+        // A visibility change can trigger a save while the pause sheet is already open.
+        const head = panel.querySelector('.sk-pause-head');
+        if (head) updatePauseGoal(head);
+        else if (!panel.querySelector('.sk-save-check')) toast(saved ? UI.savedAgain : UI.saveFailed, saved ? 2800 : 5500);
+    }
+
     function pauseMenu() {
         openPanel((c, sheet) => {
             c.classList.add('sk-pause');
@@ -811,8 +830,8 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             const title = el('h2', '', UI.pause);
             title.prepend(icon(root.classList.contains('a3') ? 'star' : root.classList.contains('a2') ? 'kelp' : 'shell'));
             head.append(title);
-            const mission = root.querySelector('.sk-goal:not(.empty) .sk-goal-label')?.textContent;
-            if (mission && mission !== UI.goalLabel) head.append(el('span', 'sk-pause-goal', mission));
+            head.setAttribute('aria-live', 'polite');
+            updatePauseGoal(head);
             c.append(head);
             const option = (image, label, action, cls) => {
                 const b = btn(label, action, cls);
@@ -834,7 +853,22 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             if (handlers.chooseAdventure) option('note', ADVENTURE_UI.choose, () => {
                 panelClose = null; closePanel(); handlers.chooseAdventure();
             }, 'sk-choose-adventure');
-            option('ticket', UI.back, () => { closePanel(); handlers.quit(); }, 'quiet');
+            const quit = () => { closePanel(); handlers.quit(); };
+            option('ticket', UI.back, () => {
+                if (handlers.saveProgress?.() !== false) { quit(); return; }
+                c.classList.add('sk-ask', 'sk-save-check');
+                panel.setAttribute('aria-label', UI.unsaved);
+                const note = el('p', 'sk-ask-q', UI.leaveUnsaved);
+                note.setAttribute('role', 'status');
+                const stay = btn(UI.resume, closePanel, 'primary');
+                const retry = btn(UI.retrySave, () => {
+                    if (handlers.saveProgress() === true) { quit(); return; }
+                    note.textContent = UI.saveFailed;
+                });
+                c.replaceChildren(el('h2', 'sk-save-warning', UI.unsaved), note, stay, retry, btn(UI.leaveAnyway, quit, 'quiet'));
+                c.scrollTop = 0;
+                stay.focus({ preventScroll: true });
+            }, 'quiet');
         }, { onClose: handlers.resume, kind: 'pause' });
     }
 
@@ -1099,7 +1133,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
     // ---------------------------------------------------------------------------
     return {
         root, hud, controls, stickZone, stickBase, stickKnob, hopBtn, actBtn, hideBtn, portrait, speakerName, updateSpeaker,
-        say, choice, toast, caption: captionShow, pulse, report, ending, journal, book, pauseMenu, settings, title, adventurePicker, slotPicker, draw,
+        say, choice, toast, saveResult, caption: captionShow, pulse, report, ending, journal, book, pauseMenu, settings, title, adventurePicker, slotPicker, draw,
         closePanel, voice,
         // the notebook's own pieces, for another adventure's panels
         openPanel, button: btn, art, tape, icon,
