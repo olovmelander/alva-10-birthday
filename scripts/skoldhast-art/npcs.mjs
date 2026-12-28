@@ -2305,7 +2305,7 @@ export function tableFrames() {
 // build
 // ---------------------------------------------------------------------------
 export async function build(api) {
-    api.atlas('npcs', { scale: 1.5, bundle: 'boot', quality: 70 });
+    api.atlas('npcs', { scale: 1.5, bundle: 'boot', quality: 70, mip: true });
     for (const f of [...buildKloFrames(1.5), ...buildKloParts(1.5)]) api.frame('npcs', f.name, f.canvas, f.anchor);
     for (const f of buildSignFrames(1.5)) api.frame('npcs', f.name, f.canvas, f.anchor);
     // shy beach creatures ride in boot; the lyktfiskar live in Kelpskogen (sea) and
@@ -2314,11 +2314,11 @@ export async function build(api) {
     const isSea = (c) => c.name.startsWith('lyktfisk');
     const isLand = (c) => c.name.startsWith('turtle-signe');
     for (const f of creatures.filter((c) => !isSea(c) && !isLand(c))) api.frame('npcs', f.name, f.canvas, f.anchor);
-    api.atlas('npcs-sea', { scale: 1.5, bundle: 'sea', quality: 80 });
+    api.atlas('npcs-sea', { scale: 1.5, bundle: 'sea', quality: 80, mip: true });
     for (const f of creatures.filter(isSea)) api.frame('npcs-sea', f.name, f.canvas, f.anchor);
-    api.atlas('npcs-land', { scale: 1.5, bundle: 'land', quality: 78 });
+    api.atlas('npcs-land', { scale: 1.5, bundle: 'land', quality: 78, mip: true });
     for (const f of creatures.filter(isLand)) api.frame('npcs-land', f.name, f.canvas, f.anchor);
-    api.atlas('npcs-bay', { scale: 1.5, bundle: 'bay', quality: 78 });
+    api.atlas('npcs-bay', { scale: 1.5, bundle: 'bay', quality: 78, mip: true });
     for (const f of [...buildKvFrames(1.5), ...buildGuardianParts(1.5)]) api.frame('npcs-bay', f.name, f.canvas, f.anchor);
     api.atlas('table', { scale: 1, bundle: 'boot', quality: 72 });
     for (const f of tableFrames()) api.frame('table', f.name, f.canvas, f.anchor);

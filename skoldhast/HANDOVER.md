@@ -1,3 +1,69 @@
+## Reading the controls and the weather
+
+[Phone portrait](../docs/skoldhast/shots/interface/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/interface/844x390.webp) · [Desktop](../docs/skoldhast/shots/interface/1440x900.webp)
+
+The left column shows the previous build. The right shows the same drum, ice and pause states after this pass.
+
+- **Touch.** The three adventures share the notebook’s coloured controls. Each action keeps its Swedish verb and has a picture. The pressed shell says “Gömd”, the main button says “Kom fram” and the unused action disappears while hiding. Toggle, hold, keyboard and gamepad bindings are unchanged.
+- **Puzzle timing.** An amber watch counts down to the next flash, the end of a gravel shower or the comet’s arrival. An arrow and a green line show the time left in the opening. The clocks use the level’s actual phase and round seconds up. Progress on the ice, in the current and by the lantern fills toward completion. No difficulty, save, voice or story changes.
+- **Menus.** A named mission appears on the pause sheet. Short landscape screens put both pairs of secondary actions below resume. The settings sheet shows volume percentages and checked options. The three covers fit a returning player’s actions with larger text.
+- **Checks.** All 548 tests passed. Run `node tests/browser/skoldhast-hud.mjs` to check the covers, action labels, two hiding modes, clocks, pause and settings at 320×568, 568×320, 390×844, 844×390 and 1440×900. The controls, puzzles and touch browser checks passed as well. Run the touch check on its own when using software WebGL. A simultaneous capture delayed the first stick movement past the test’s wall-clock sample.
+- **Next.** Check thumb reach and text contrast in sunlight on a real phone. Watch a first-time player at Blixtbron to see whether the watch and arrow make the run-up clear. The screenshots use simulated viewport sizes.
+- **Frågor till Pappa.** No decision needed.
+
+---
+
+## Reopening at Klo’s lantern
+
+- **Done.** Entering the fog could trigger the checkpoint while the horse was still drawing the line underneath it. Reopening dropped the horse back at the edge of the page. The first checkpoint now waits until the fourth line lands. Returning on foot still sets it.
+- **Older saves.** When a fog checkpoint has the first three approach lines, restore the fourth before building the terrain. The first lantern and all the lines in the fog still belong to the player. No change to the save format.
+- **Checks.** All 548 tests passed. Two regressions in `tests/skoldhast-a3-fixes.test.mjs` exercise the checkpoint event and an older save. In Chromium, the older save opened on the fourth line. Tapping Göm dig lit Klo’s lantern and left the next line ready for the player.
+- **Next and limits.** The portrait and landscape captures use simulated phone sizes. Check the wait for the lantern on a physical phone.
+- **Frågor till Pappa.** No decision needed.
+
+---
+
+## Pencil, light and the path under the hooves
+
+Compare the earlier frame on the left with the new one on the right. The rows show the fold in the shallows, Blixtbron during a flash and the ice on Ringo. The views are staged in the game with the controls hidden. The rain and idle poses can differ slightly.
+
+[Phone portrait](../docs/skoldhast/shots/visuals/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/visuals/844x390.webp) · [Desktop](../docs/skoldhast/shots/visuals/1440x900.webp)
+
+- **Done.** Eelgrass and slanted light sit behind the playable kelp. The illustrated fold casts a shadow as it rises. At Åsktoppen a gold bolt on either bank means a gallop can start. The path stays visible once the horse commits, then becomes a solid deck. On Ringo the ice has coloured facets and pockets of air. The top still follows the ground. Mira’s colours curve around the planet under a pencil rim.
+- **Decisions.** Keep the drawings, spoken lines, story, controls, weather timing, collision and saves intact. Use the existing flash and crossing states for the bridge. Only the hero and four companion sheets opt into atlas mipmaps. Rebuild them with `node scripts/build-skoldhast-assets.mjs --only hero,npcs`. The loader reads the atlas flag and the packer leaves 12 transparent pixels on every side of each frame.
+- **Checks.** All 546 tests passed, including the full playthroughs and new checks on the packed art. Run `node tests/browser/skoldhast-a2.mjs --only "lightning bridge"` for entry from both banks and the flash ending mid-gallop. Run `node tests/browser/skoldhast-puzzles.mjs` for the portrait lamp demonstration and the touch and keyboard ice push.
+- **Tradeoff.** The first playable download is 2.396 MB. With all five sheets resident, uncompressed RGBA including the mip levels takes an estimated 12.2 MiB versus 6.4 MiB previously. The thinnest marks soften. In one 844 × 390 swim pose, a half-pixel translation reduced the total absolute RGB difference from the midpoint of the two integer positions by 68%. This is a sampling check on a frozen pose. It does not measure frame rate.
+- **Next.** Try a slow walk and a gallop on an older phone. Check the mane, the moving kelp and the edges of the shell for flicker or stray marks. At the final constellation, check the last star at arm’s length before adding more light to the sky.
+- **Frågor till Pappa.** No decision needed. At the next playtest, watch whether the first bolt gives enough warning to back up for a run without a spoken reminder.
+
+---
+
+## Following the puzzles from Spegelpölen to Nova
+
+[Gameplay review, puzzle routes and screenshots](../docs/skoldhast/gameplay-audit.md). Includes solutions and both endings.
+
+- **Done.** Holding the action button can repeat a rail, ball or ice push. A tap still moves one step. The input follows the object as the horse catches up, so a nearby companion cannot take over a push. Guided help tracks partial strokes and the waiting school. Äventyr 2 and 3 use the goal note for hoofbeats, stillness, timed crossings and drawing progress.
+- **Art and story.** The active crystal has gold rays and each plate has two sockets. A star is visible in the ice opposite a sun. Nova and the three belt stones show the same order, in frame together during her lesson. The gate hint covers the submerged plate and the released egg. Klo follows the sequence through the fog, erasure and ride even when the horse backs up.
+- **Decisions.** Keep the same puzzle solutions, pace of the storms, recordings and release switches. Partial log and crystal beats live in optional puzzle fields. A saved belt retains only the correct prefix. A held input never goes into a save. Art is drawn in the existing Pixi scenes.
+- **Checks.** All 544 tests passed. Chromium checks cover the launcher, keyboard controls, Nova’s lamp positions at 390 × 844 and the actual touch button and keyboard at 844 × 390. See the review for commands and stills including desktop.
+- **Known limits and next work.** The controller tests simulate a pad. No new hardware or child playtest yet. Check the visibility of the next plate behind the horse and whether the timing strip helps a first-time player back up far enough for the ring crossing.
+- **Frågor till Pappa.** No decision needed. At the next playtest, notice whether the player asks Nova to show the order again without a reminder.
+
+---
+
+## A whole-game pass from the shore to the last ten stars
+
+See [the review, next playtests and three contact sheets](../docs/skoldhast/whole-game-audit.md). Includes spoilers for both Kapitel 3 and the end of Äventyr 3.
+
+- **Done.** New underwater light, a sunset after PLASK, glowing cave crystals, reeds around the nest, moonlit craters and a denser Milky Way. There are ten stars in the clearing and on the page. Nova lets the lights go before the count. The player's ten dots reveal a galloping Sköldhästen on the Moon. The constellation returns on the page and in the window. Klo brings the telescope home.
+- **Play and saves.** The drawing guide fits the space between the prompt and the buttons and follows a rotation. Closed outlines survive a return to the first dot. The Moon can be drawn either way. The last two stories remember completed actions and a pending desk scene. Already completed saves still return to exploration.
+- **Decisions.** Kept the voices, Swedish lines, release switches, profile format and Alva's art. New decoration is drawn in code. The optional forgotten-eraser line is still optional. The forest browser test chooses exploration by its Swedish label now that the primary button starts Äventyr 3. It waits at least three frames per line and checks the speaker’s identity against the visible marker.
+- **Checks.** All 528 automated tests passed. The review lists additional Chromium checks. The new tests in `tests/skoldhast-endings.test.mjs` exercise saved states between actions.
+- **Known limits and next work.** A reload during an unfinished drawing starts that drawing over. Recheck reading time, battery and frame times on a smaller phone, then watch a new player handle the final bridge and describe the constellation without prompting.
+- **Frågor till Pappa.** No decision needed. The most useful observation would be whether a child who missed Klo's earlier joke understands Suddet's last line.
+
+---
+
 ## A UX and UI audit of the menus, the HUD and the loader, in all three adventures (18 November)
 
 Pappa: "I want you to do an audit of the UX, UI, Huds, menues and make sure everything is user friendly, looks visually

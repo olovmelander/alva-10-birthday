@@ -11,7 +11,7 @@
  *   node scripts/build-skoldhast-assets.mjs --check   # refresh manifest/files and check existing assets
  *
  * Each art module exports `build(api)`:
- *   api.atlas(name, { scale, bundle })          declare an atlas (scale = texture px per world unit)
+ *   api.atlas(name, { scale, bundle, mip })          declare an atlas (scale = texture px per world unit)
  *   api.frame(atlas, frameName, canvas, [ax, ay]) add a frame (anchor in 0..1)
  *   api.image(name, canvas, { bundle, repeat, quality, mip })  a standalone texture (materials, backdrops)
  *   api.data(name, object, { bundle })          JSON data next to the art (e.g. the hero rig)
@@ -50,7 +50,7 @@ async function main() {
         const datas = [];
         const api = {
             Sheet: pencil.Sheet, P: pencil.PENCILS, pencil,
-            atlas(name, { scale = 1, bundle = 'boot', quality = 82 } = {}) { atlases[name] ||= { scale, bundle, quality, frames: [] }; },
+            atlas(name, { scale = 1, bundle = 'boot', quality = 82, mip = false } = {}) { atlases[name] ||= { scale, bundle, quality, mip, frames: [] }; },
             frame(atlas, name, canvas, anchor = [0.5, 0.5]) {
                 if (!atlases[atlas]) throw new Error(`declare atlas ${atlas} first`);
                 atlases[atlas].frames.push({ name, canvas, anchor });
@@ -62,8 +62,8 @@ async function main() {
         await m.build(api);
         for (const [name, a] of Object.entries(atlases)) {
             if (!a.frames.length) continue;
-            const files = await writeAtlas(OUT, name, a.frames, a.scale, { quality: a.quality });
-            part.atlases[name] = { bundle: a.bundle, scale: a.scale, files: files.map((f) => f.json), images: files.map((f) => f.image), bytes: files.reduce((s, f) => s + f.bytes, 0), frames: a.frames.length };
+            const files = await writeAtlas(OUT, name, a.frames, a.scale, { quality: a.quality, mip: a.mip });
+            part.atlases[name] = { bundle: a.bundle, scale: a.scale, files: files.map((f) => f.json), images: files.map((f) => f.image), bytes: files.reduce((s, f) => s + f.bytes, 0), frames: a.frames.length, ...(a.mip ? { mip: true } : {}) };
         }
         for (const im of images) {
             const f = await writeImage(OUT, im.name, im.canvas, { quality: im.quality });

@@ -27,7 +27,7 @@ import { createTable, createUserFlame, flamePoints, flameColor } from './table.m
 import { createPictures } from './pictures.mjs';
 import { WORDS } from './content/sv.mjs';
 import { CHECKPOINTS, LIGHT_TOTAL } from './content/world.mjs';
-import { travelPlaces } from './puzzles.mjs';
+import { createPuzzleState, puzzleFeedback, travelPlaces } from './puzzles.mjs';
 
 export const ADVENTURE_ID = 'adventure-3';
 const DEFAULT_SETTINGS = { help: 'ask', holdGallop: false, followFinger: false, holdToHide: false, bigText: false, lessMotion: false, music: 0.8, sfx: 0.9, voice: 1 };
@@ -292,6 +292,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
 
     function resetLogic() {
         G.flags.clear();
+        G.puz = createPuzzleState();
+        ui.root.classList.remove('a3-finale');
+        ui.setSuddEyes(false);
         G.frozen = null;
         for (const k of Object.keys(G.actors)) delete G.actors[k];
         G.checkpoint = 'start'; G.camHint = null; G.camLook = null; G.busy = 0; G.carry = null; G.selfDrawing = false;
@@ -336,6 +339,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             view.setFlameTexture(flameTexture);
         }
         G.restore(data);
+        ui.setSuddEyes(G.has('ended'));
         hydrating = false;
         startPlay();
         story.start();
@@ -356,8 +360,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         const g = view.drawGuide?.(kind);
         if (!g?.anchors?.length) return;
         ui.showControls(false); ui.guide.show(false); ui.keyPrompt(null);
-        await ui.draw({ prompt, anchors: g.anchors, guide: g.guide, numbers: !!g.numbers, allowReverse: !!o.allowReverse, color: o.color || '#d9b43c', width: o.width || 5, dotRadius: o.dot || 12 });
-        ui.showControls(true);
+        await ui.draw({ prompt, getGeometry: bounds => view.drawGuide(kind, bounds), numbers: !!g.numbers,
+            allowReverse: !!o.allowReverse, color: o.color || '#d9b43c', width: o.width || 5, dotRadius: o.dot || 12 });
+        if (kind !== 'constellation') ui.showControls(true);
     }
     async function picture(name, data) {
         mode = 'table';
@@ -369,6 +374,10 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     async function runFx(name, data = {}) {
         if (state !== 'open' || !view) return new Promise(() => {});
         switch (name) {
+            case 'focus':
+                ui.root.classList.toggle('a3-finale', !!data?.finale);
+                if (data?.finale) ui.showControls(false);
+                return view.fx(name, data);
             case 'caption': await Promise.all([ui.caption(data.text, 2600), G.wait(1.0)]); return;
             case 'finDraw':
                 await drawWith('fin', WORDS.drawFin, { color: '#c0392b', width: 6 });
@@ -465,7 +474,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 const hideEdge = first && !blocked && (settings.holdToHide ? (edges.hide && !G.player.hidden) : edges.hide);
                 const hideRelease = !blocked && settings.holdToHide && !cont.hideHeld;
                 G.step({ x: cont.x, y: cont.y, hopHeld: cont.hopHeld, hop: first && !blocked && edges.hop,
-                    act: first && !blocked && edges.act, duck: first && !blocked && edges.duck,
+                    act: first && !blocked && edges.act, actHeld: !!cont.actHeld, duck: first && !blocked && edges.duck,
                     hide: hideEdge, hideRelease, tapHero: first && !blocked && (edges.tapHero || edges.neigh) });
                 first = false; acc -= STEP; steps++;
             }
@@ -479,19 +488,20 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             const snap = snapshot(G.player, acc / STEP, G.terrain, G.time);
             view.render(dt, snap);
             if (pictures.shown) pictures.tick(dt);
-            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide, G.context?.repeatPush);
             const free = !ui.dialogueOpen() && !ui.panelOpen() && !G.busy;
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && free && !story.running();
             const hs = promptable ? heroScreen() : null;
-            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
+            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, repeatPush: G.context.repeatPush, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
             ui.guide.show(free);
             const obj = story.objective();
             if (settings.help === 'guided' && story.activePuzzle()) ui.guide.goal(story.hint({ peek: true }).text, obj?.text);
             else ui.guide.goal(obj?.why || '', obj?.text || null);
+            ui.guide.feedback(free ? puzzleFeedback(G) : null);
             remind(free);
             ui.guide.update();
             // a light still flying to Nova's dome is counted when it lands there (view.mjs)
-            ui.setLights(G.lights() - (view?.lightsArriving || 0), LIGHT_TOTAL);
+            ui.setLights(G.lights() - (view?.lightsArriving || 0), LIGHT_TOTAL, G.has('constellation'));
             ui.setCinema?.(G.flags.has('climax') && !G.flags.has('outline_gone'));
             if (view && view.lightsLanded > lightsLanded) { lightsLanded = view.lightsLanded; audio?.note?.(2 + (G.lights() % 6), { inst: 'shell', vel: 0.5 }); }
             if (audio) {
@@ -517,7 +527,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         }
         app.render();
         const bounds = mode === 'table' ? (pictures.shown ? pictures.speakerBounds?.(who) : table.speakerBounds(who)) : mode === 'play' ? view.speakerBounds(who) : null;
-        ui.updateSpeaker(who, bounds);
+        // On a short screen the mark over the mane covered the two golden hooves.
+        const overPicture = G.camHint?.finale && mode === 'play' && (who === 'horse' || who === 'nova') && app.screen.height < 500;
+        ui.updateSpeaker(overPicture ? null : who, bounds);
         if (debug) debugFrame(performance.now() - t0, dt);
     }
     const frameTimes = [];

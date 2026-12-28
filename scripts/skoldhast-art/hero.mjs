@@ -1006,7 +1006,7 @@ function licksFor(m) {
 // Build
 // ---------------------------------------------------------------------------
 export async function build(api) {
-    api.atlas('hero', { scale: S, bundle: 'boot', quality: 88 });
+    api.atlas('hero', { scale: S, bundle: 'boot', quality: 88, mip: true });
     const uvs = {};
     const add = (name, res) => {
         api.frame('hero', `hero-${name}`, res.canvas, res.anchor);

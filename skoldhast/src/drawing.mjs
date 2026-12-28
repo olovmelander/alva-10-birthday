@@ -1,5 +1,5 @@
 /* Alva's pencil: a forgiving draft pad and guided strokes, with session-owned input. */
-import { createTrace, distance, fitRect, fromUnit, pointBounds, simplifyStroke, toUnit } from './drawing-geometry.mjs';
+import { createTrace, distance, fitRect, fromUnit, guideThrough, pointBounds, simplifyStroke, toUnit } from './drawing-geometry.mjs';
 
 const element = (tag, className, text) => {
     const node = document.createElement(tag); node.className = className;
@@ -57,7 +57,10 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         let source, display, ghost = [], anchors = [], guide = [], trace = null, W = 0, H = 0, rect;
         let resolve;
         const promise = new Promise(r => { resolve = r; });
-        const guided = !!points(opts.anchors || opts.getGeometry?.()?.anchors).length;
+        const initial = points(opts.anchors || opts.getGeometry?.()?.anchors);
+        const guided = initial.length > 0;
+        // Reserve the progress label's line height before measuring the toolbar.
+        if (guided) trace = createTrace(initial, { stopAt: opts.stopAt, allowReverse: !!opts.allowReverse });
         const choices = !guided && Array.isArray(opts.palette) ? opts.palette : [];
         let selected = choices.find(p => p.id === opts.selectedColor)?.id || choices[0]?.id;
         const paletteButtons = [];
@@ -146,15 +149,18 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             const width = nextRect.width || host.clientWidth, height = nextRect.height || host.clientHeight;
             if (pointer !== null && (Math.abs(width - W) > 1 || Math.abs(height - H) > 1)) cancelGesture(words.interruptedHint);
             rect = nextRect; W = width; H = height;
-            const geometry = opts.getGeometry?.() || opts;
+            // A guided drawing may need to fit between translated, wrapping controls.
+            // Report the live bounds after layout, including on orientation changes.
+            const geometry = opts.getGeometry?.({
+                top: toolbar.getBoundingClientRect().bottom, bottom: actions.getBoundingClientRect().top
+            }) || opts;
             ghost = points(geometry.ghost || opts.ghost);
             anchors = points(geometry.anchors || opts.anchors);
             // An optional dense path the checkpoints lie on, e.g. a shell's rim.
             guide = points(geometry.guide || opts.guide);
             source = geometry.bounds || opts.bounds || pointBounds(guided ? anchors : ghost.length ? ghost : [[W * 0.3, H * 0.4], [W * 0.7, H * 0.6]], guided ? 44 : 24);
             if (guided) {
-                if (!trace) trace = createTrace(anchors, { stopAt: opts.stopAt, allowReverse: !!opts.allowReverse });
-                else trace.setAnchors(anchors);
+                trace.setAnchors(anchors);
                 display = { ...source, x: source.x - rect.left, y: source.y - rect.top };
             } else {
                 const top = Math.max(24, toolbar.getBoundingClientRect().bottom - rect.top + 14);
@@ -178,7 +184,10 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round';
             if (dashed) ctx.setLineDash([7, 7]);
             ctx.beginPath(); ctx.moveTo(...path[0]);
-            for (let i = 1; i < path.length - 1; i++) ctx.quadraticCurveTo(...path[i], (path[i][0] + path[i + 1][0]) / 2, (path[i][1] + path[i + 1][1]) / 2);
+            for (let i = 1; i < path.length - 1; i++) {
+                if (guided) ctx.lineTo(...path[i]);
+                else ctx.quadraticCurveTo(...path[i], (path[i][0] + path[i + 1][0]) / 2, (path[i][1] + path[i + 1][1]) / 2);
+            }
             ctx.lineTo(...path.at(-1)); ctx.stroke(); ctx.restore();
         }
         function render() {
@@ -198,24 +207,16 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
                 let line = path;
                 if (guide.length > 1) {
                     line = guide.map(screen);
-                    if (distance(path[0], line.at(-1)) < distance(path[0], line[0])) line = line.reverse();
-                    const end = path[Math.min(path.length, trace.total) - 1];
-                    let cut = line.length - 1;
-                    for (let i = 0, best = Infinity; i < line.length; i++) { const d = distance(line[i], end); if (d < best) { best = d; cut = i; } }
-                    line = line.slice(0, cut + 1);
+                    const closed = distance(line[0], line.at(-1)) < 0.01;
+                    if (closed ? trace.reversed : distance(path[0], line.at(-1)) < distance(path[0], line[0])) line.reverse();
+                    line = guideThrough(line, path, trace.total);
                 }
-                const reached = (upTo) => {
-                    if (line === path) return path.slice(0, upTo);
-                    if (!upTo) return [];
-                    const target = path[upTo - 1];
-                    let cut = 0;
-                    for (let i = 0, best = Infinity; i < line.length; i++) { const d = distance(line[i], target); if (d < best) { best = d; cut = i; } }
-                    return line.slice(0, cut + 1);
-                };
                 stroke(line, { width: 4, alpha: 0.35, dashed: true });
-                stroke(reached(trace.progress), { width: 5, alpha: 0.9 });
+                stroke(guideThrough(line, path, trace.progress), { width: 5, alpha: 0.9 });
                 stroke(draft.map(p => fromUnit(p, display)), { width: 3, alpha: 0.55 });
                 path.forEach((p, i) => {
+                    // A closing dot shares the start. Draw the active one on top.
+                    if (i === path.length - 1 && trace.progress < i && distance(p, path[0]) < 0.01) return;
                     const gap = i ? distance(p, path[i - 1]) : path.length > 1 ? distance(p, path[1]) : 44;
                     const radius = Math.max(5, Math.min(opts.dotRadius || 16, gap * 0.35));
                     ctx.beginPath(); ctx.arc(...p, radius, 0, Math.PI * 2);
@@ -223,14 +224,13 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
                     ctx.lineWidth = i === trace.progress ? 3 : 1.5;
                     ctx.strokeStyle = i === trace.progress ? '#bd812b' : '#887b69'; ctx.stroke();
                     if (i === trace.progress) { ctx.beginPath(); ctx.arc(...p, radius + 6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(189,129,43,.32)'; ctx.lineWidth = 4; ctx.stroke(); }
-                    // dot to dot (Äventyr 3's constellation): the number beside each dot, from one
+                    // dot to dot (Äventyr 3's constellation): the number inside each dot, from one
                     if (opts.numbers) {
                         const size = Math.max(13, Math.min(20, radius * 1.15));
                         ctx.font = `bold ${size}px "Patrick Hand", "Comic Sans MS", sans-serif`;
                         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        const ox = p[0] + radius + size * 0.55, oy = p[1] - radius - size * 0.35;
-                        ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(251,248,241,.9)'; ctx.strokeText(String(i + 1), ox, oy);
-                        ctx.fillStyle = i < trace.progress ? '#668469' : '#3b3530'; ctx.fillText(String(i + 1), ox, oy);
+                        const ox = p[0], oy = p[1] + 1;
+                        ctx.fillStyle = i < trace.progress ? '#ffffff' : '#3b3530'; ctx.fillText(String(i + 1), ox, oy);
                     }
                 });
             }

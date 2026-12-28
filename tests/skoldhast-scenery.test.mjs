@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as PIXI from '../skoldhast/vendor/pixi-8.21.0.min.mjs';
-import { createAtmosphere, createWaterLight } from '../skoldhast/src/scenery.mjs';
+import { createAtmosphere, createEveningCoast, createWaterLight } from '../skoldhast/src/scenery.mjs';
 import { kelpGardenLayout } from '../skoldhast/src/underwater-garden.mjs';
 import { SCENES } from '../skoldhast/src/content/world.mjs';
 import { heightOn, HL } from '../skoldhast/src/sim.mjs';
@@ -84,4 +84,22 @@ test('kelp habitats are deterministic, rooted below roofs and leave the real puz
     const interval = { kelp: 9, x0: 0, x1: 10 * HL };
     assert.deepEqual(kelpGardenLayout(def, interval, () => null), [], 'plants cannot hang over a missing floor');
     assert.deepEqual(kelpGardenLayout(def, interval, () => 100, () => 0), [], 'an opening too short for a frond stays open');
+});
+
+test('the evening sea follows the beach with one sun and a fixed set of reflection strokes', () => {
+    const coast = createEveningCoast(PIXI), sun = new PIXI.Container();
+    const geometry = coast.view.children.map(child => child.context);
+    for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
+        const input = { width, height, sun, seaY: -84, time: 0, cam: { x: 21700, y: -130, zoom: 0.6 } };
+        coast.update(input);
+        assert.equal(sun.x, coast.view.x);
+        assert.ok(sun.y > 0 && sun.y < coast.view.y && coast.view.y < height / 2);
+        assert.ok(sun.x > 84 * sun.scale.x && sun.x < width - 84 * sun.scale.x);
+        const start = coast.view.y;
+        coast.update({ ...input, time: 2, cam: { ...input.cam, y: -150 } });
+        assert.ok(Math.abs(coast.view.y - start - 12) < 0.001);
+        assert.deepEqual(coast.view.children.map(child => child.context), geometry);
+    }
+    coast.view.destroy({ children: true });
+    sun.destroy();
 });

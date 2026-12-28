@@ -13,7 +13,7 @@
 import { createUI as createNotebookUI } from '../../src/ui.mjs';
 import { createGuide } from '../../src/guide.mjs';
 import * as SV from './content/sv.mjs';
-import { CONSTELLATION as SKY_CONSTELLATION } from './content/world.mjs';
+import { NECK, starPositions } from './star-picture.mjs';
 import { ADVENTURE_UI, UI as BOOK } from '../../src/content/sv.mjs';
 
 const { WORDS = {}, NAMES = {}, NOTEBOOK = {}, POSTCARDS = {}, TABLE = {} } = SV;
@@ -147,9 +147,9 @@ function kupaSvg(lit, { big = false, hud = false } = {}) {
 
 /** The constellation Sköldhästen: ten of Alva's stars, joined from one to ten, a horse in front and a shell behind. */
 // the constellation Sköldhästen as the sky and the tracing draw it (content/world.mjs), in this 120 × 70 box
-const CONSTELLATION = SKY_CONSTELLATION.map(([u, v]) => [Math.round(6 + u * 108), Math.round(6 + v * 58)]);
+const CONSTELLATION = starPositions({ x: 6, y: 6, w: 108, h: 58 }).map(([x, y]) => [Math.round(x), Math.round(y)]);
 /** One to ten, and from the chest (ten) up to the neck (two): the body closed, as the sky draws it. */
-function constellationPath() { return CONSTELLATION.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ') + ` L${CONSTELLATION[1][0]} ${CONSTELLATION[1][1]}`; }
+function constellationPath() { return CONSTELLATION.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ') + ` L${CONSTELLATION[NECK][0]} ${CONSTELLATION[NECK][1]}`; }
 function constellationSvg({ numbers = false, w = 120, h = 70 } = {}) {
     const line = constellationPath();
     return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${line}" fill="none" stroke="#f2d470" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/>
@@ -218,6 +218,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     const ui = createNotebookUI(host, {
         voice,
         assetBase,
+        actionIcons: [[SV.CONTEXT.travel, 'rocket']],
         handlers: {
             ...handlers,
             speakerName,
@@ -245,17 +246,18 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     kupa.append(kupaIcon, kupaText);
     ui.hud.querySelector('.sk-pencils')?.remove();
     ui.hud.appendChild(kupa);
-    let lightsNow = -1;
-    function setLights(n, total = 10) {
-        if (n === lightsNow) return;
+    let lightsNow = -1, inSky = false;
+    function setLights(n, total = 10, home = false) {
+        if (n === lightsNow && home === inSky) return;
+        inSky = home;
         const grew = lightsNow >= 0 && n > lightsNow;
         lightsNow = n;
-        kupaIcon.innerHTML = kupaSvg(Array.from({ length: 10 }, (_, i) => i < n), { hud: true });
+        kupaIcon.innerHTML = home ? constellationSvg() : kupaSvg(Array.from({ length: 10 }, (_, i) => i < n), { hud: true });
         kupaText.textContent = WORDS.lightCount ? WORDS.lightCount(n, total) : `${n} av ${total}`;
         const aria = WORDS.lightAria ? WORDS.lightAria(n, total) : `${n} av ${total}`;
         kupa.setAttribute('aria-label', aria);
         // (as the notebook's heading: "Novas kupa" once she has put a light under it)
-        kupa.title = (n ? NOTEBOOK.kupa : WORDS.lights) || WORDS.lights || '';
+        kupa.title = home ? NOTEBOOK.constellationName : (n ? NOTEBOOK.kupa : WORDS.lights) || WORDS.lights || '';
         if (grew) { kupa.classList.remove('pop'); void kupa.offsetWidth; kupa.classList.add('pop'); }
     }
 

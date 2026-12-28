@@ -28,6 +28,13 @@ export function createFoldedSeabed(PIXI, { texture, x, y, groundY, width = 560, 
         shadow.clear(); face.clear(); ink.clear();
         shadow.ellipse(x, groundY + 10, width * .6, 17 + g.rise * .06)
             .fill({ color: 0x203d43, alpha: .08 + (1 - amount) * .2 });
+        // The fold throws a wedge of shadow beyond the hinge. Both the
+        // shadow and the bright rim diminish with the actual rise.
+        const lift = 1 - amount;
+        if (lift > 0) {
+            shadow.poly([...l, ...r, r[0] + g.rise * .47, groundY + 8, x + g.rise * .23, groundY + 25])
+                .fill({ color: 0x153b4a, alpha: .36 * lift });
+        }
         const reverse = [...l, ...lip, ...p, x + width * .07, groundY + 10];
         face.poly(reverse).fill(0xe9ddbc).stroke({ color: 0x726f5b, width: 2, alpha: .75 });
         const front = [...l, ...p, ...r];
@@ -35,6 +42,12 @@ export function createFoldedSeabed(PIXI, { texture, x, y, groundY, width = 560, 
         const pigment = texture?.('mat-seabed');
         if (pigment) face.poly(front).fill({ texture: pigment, textureSpace: 'global', alpha: .68 });
         face.poly(front).fill({ color: 0x5a9290, alpha: .22 });
+        if (lift > 0) {
+            const hinge = [x - width * .15, groundY + 8];
+            face.poly([...l, ...p, ...hinge]).fill({ color: 0x376168, alpha: .42 * lift });
+            face.poly([...hinge, ...p, ...r]).fill({ color: 0xffe6a3, alpha: .46 * lift });
+            stroke([hinge, p], 0xfff5cc, .8 * lift, 3.2);
+        }
         // Pencil shading follows the sloping face instead of a white UI card.
         const at = (u, v) => [l[0] * (1 - u - v) + r[0] * u + p[0] * v,
             l[1] * (1 - u - v) + r[1] * u + p[1] * v];
@@ -52,8 +65,8 @@ export function createFoldedSeabed(PIXI, { texture, x, y, groundY, width = 560, 
                 stroke([a, b], 0x63815c, .7, 4);
             }
         }
-        stroke([l, p, r], 0x455d58, .8, 2.8);
-        stroke([[l[0] + 6, l[1] - 5], [p[0], p[1] - 4], [r[0] - 6, r[1] - 5]], 0xf4ebcd, .78, 2);
+        stroke([l, p, r], 0x344c50, .88, 2.8 + lift);
+        stroke([[l[0] + 6, l[1] - 5], [p[0], p[1] - 4], [r[0] - 6, r[1] - 5]], 0xfff2c5, .52 + .46 * lift, 2 + 3 * lift);
         stroke([l, r], 0x66765e, .35, 2);
         // A small rounded pencil spiral is the same evidence found in the cave.
         const center = at(.29, .52), radius = Math.min(25, width * .06);
@@ -61,7 +74,7 @@ export function createFoldedSeabed(PIXI, { texture, x, y, groundY, width = 560, 
             const a = i / 28 * Math.PI * 3.3, radiusAt = radius * (1 - i / 34);
             return [center[0] + Math.cos(a) * radiusAt, center[1] + Math.sin(a) * radiusAt * Math.max(.12, 1 - amount)];
         });
-        stroke(spiral, 0x477e8b, .85, 2.7);
+        stroke(spiral, 0x23576d, .94, 2.7 + lift);
         return g;
     }
     draw();

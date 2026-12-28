@@ -9,6 +9,7 @@
  * One scheduler, as in Adventure 1: our requestAnimationFrame loop steps the game
  * at 120 Hz and renders in between. Host glue is guarded with typeof.
  */
+import { moonGuide } from './moon.mjs';
 import * as PIXI from '../../vendor/pixi-8.21.0.min.mjs';
 import { STEP, snapshot, HL, C } from '../../src/sim.mjs';
 import { createFrameGuard } from '../../src/frame-guard.mjs';
@@ -19,6 +20,7 @@ import { ADVENTURES, FIRST_ADVENTURE, adventureStatus } from '../../src/adventur
 import { createAssets } from '../../src/assets.mjs';
 import { createUserCloud, cloudPoints, cloudColor } from '../../src/user-cloud.mjs';
 import { UI as BOOK, ADVENTURE_UI, CAPTIONS } from '../../src/content/sv.mjs';
+import { createPuzzleState, puzzleFeedback } from './puzzles.mjs';
 import { createGame as createLogic } from './game.mjs';
 import { createStory, SECRETS, MEASURES } from './story.mjs';
 import { createView } from './view.mjs';
@@ -280,7 +282,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
 
     function resetLogic() {
         G.flags.clear();
-        Object.assign(G.puz, { drum: 0, softDrum: 0, fall: null, ball: null, roll: null, still: 0, pushed: {} });
+        G.puz = createPuzzleState();
         for (const k of Object.keys(G.actors)) delete G.actors[k];
         G.checkpoint = 'start'; G.storm = 1; G.camHint = null; G.camLook = null; G.busy = 0;
         strokes = null; cloudTexture = null;
@@ -344,30 +346,17 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 ui.caption(WORDS.pages.strand, 2600);
                 pendingFadeIn = true;
                 return;
-            case 'moonDraw': {
-                const m = view.moonScreen();
-                const anchors = [], guide = [];
-                for (let i = 0; i < 13; i++) { const a = -Math.PI / 2 + i / 12 * Math.PI * 2; anchors.push([m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r]); }
-                for (let i = 0; i <= 64; i++) { const a = -Math.PI / 2 + i / 64 * Math.PI * 2; guide.push([m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r]); }
-                ui.showControls(false); ui.guide.show(false);
-                await ui.draw({ prompt: WORDS.drawMoon, anchors, guide, allowReverse: true, color: '#cfa93c', width: 6, dotRadius: 13 });
-                audio?.stinger?.('reveal');
-                ui.showControls(true);
-                return;
-            }
+            case 'moonDraw':
             case 'starsDraw': {
-                // a five-pointed star beside the moon, traced with Alva's pencil
-                // On a phone the moon is small (r 35 px), and a star of the same size had its dots touching:
-                // at least 17 % of the short side there (desktop unchanged), and clear of the moon on its left.
-                // (and in the sky on a phone on its side: under the prompt, above the sköldhäst on the ground)
-                const m = view.moonScreen(), W = app.screen.width, H = app.screen.height, short = Math.min(W, H);
-                const R = Math.max(m.r * 0.95, Math.min(70, short * 0.17, H * 0.145)), cx = m.x - m.r - R - 18;
-                const cy = W > H ? m.y - R * 0.15 : m.y + m.r * 0.3;
-                const anchors = [];
-                for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.42 : R; anchors.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+                const moon = name === 'moonDraw';
                 ui.showControls(false); ui.guide.show(false);
-                await ui.draw({ prompt: WORDS.drawStars, anchors, color: '#d9b43c', width: 5, dotRadius: 12 });
-                audio?.sfx?.('sparkle');
+                await ui.draw({
+                    prompt: moon ? WORDS.drawMoon : WORDS.drawStars,
+                    getGeometry: bounds => moonGuide(name, view.moonScreen(), app.screen.width, app.screen.height, bounds),
+                    allowReverse: moon, color: moon ? '#cfa93c' : '#d9b43c', width: moon ? 6 : 5, dotRadius: moon ? 13 : 12
+                });
+                if (moon) audio?.stinger?.('reveal');
+                else audio?.sfx?.('sparkle');
                 ui.showControls(true);
                 return;
             }
@@ -447,7 +436,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 const hideEdge = first && !blocked && (settings.holdToHide ? (edges.hide && !G.player.hidden) : edges.hide);
                 const hideRelease = !blocked && settings.holdToHide && !cont.hideHeld;
                 G.step({ x: cont.x, y: cont.y, hopHeld: cont.hopHeld, hop: first && !blocked && edges.hop,
-                    act: first && !blocked && edges.act, duck: first && !blocked && edges.duck,
+                    act: first && !blocked && edges.act, actHeld: !!cont.actHeld, duck: first && !blocked && edges.duck,
                     hide: hideEdge, hideRelease, tapHero: first && !blocked && (edges.tapHero || edges.neigh) });
                 first = false; acc -= STEP; steps++;
             }
@@ -461,15 +450,16 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             const snap = snapshot(G.player, acc / STEP, G.terrain, G.time);
             view.render(dt, snap);
             if (table.shown) table.tick(dt); // the veil lifting off the world after the dive
-            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide, G.context?.repeatPush);
             const free = !ui.dialogueOpen() && !ui.panelOpen() && !G.busy;
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && free && !story.running();
             const hs = promptable ? heroScreen() : null;
-            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
+            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, repeatPush: G.context.repeatPush, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
             ui.guide.show(free);
             const obj = story.objective();
             if (settings.help === 'guided' && story.activePuzzle()) ui.guide.goal(story.hint({ peek: true }).text, obj?.text);
             else ui.guide.goal(obj?.why || '', obj?.text || null);
+            ui.guide.feedback(free ? puzzleFeedback(G) : null);
             remind(free);
             ui.guide.update();
             // an egg still flying to the count is counted when it lands there (view.mjs)

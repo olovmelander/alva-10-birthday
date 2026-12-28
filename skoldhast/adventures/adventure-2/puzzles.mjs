@@ -21,7 +21,7 @@
  * (a falling egg, the rolling ball) restarts as finished after a reload.
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
-import { CONTEXT } from './content/sv.mjs';
+import { CONTEXT, FEEDBACK } from './content/sv.mjs';
 import { EGG_IDS } from './content/world.mjs';
 
 const FALL_SECONDS = 0.9;
@@ -318,10 +318,10 @@ export function contextAction(G) {
         }
         // P5: the beetle's ball, pushed from the beetle's side towards the river
         if (sc.ball && !F.has('p5_rolled')) {
-            const b = sc.ball, bx = ballX(G), dx = p.x - bx;
+            const b = sc.ball, bx = ballX(G), dx = (p.nudge?.x ?? p.x) - bx;
             const level = Math.abs(p.y - (heightOn(b.path, bx) ?? p.y)) < 0.45 * HL;
             if (level && dx >= b.push.min && dx <= b.push.max && p.facing < 0) {
-                return { id: 'push', label: CONTEXT.push, run: () => pushBall(G) };
+                return { id: 'push', label: CONTEXT.push, repeatPush: true, run: () => pushBall(G) };
             }
             if (level && -dx >= b.push.min && -dx <= b.push.max && p.facing > 0) {
                 return { id: 'push', label: CONTEXT.push, run: () => G.emit('pushWrong', {}) };
@@ -329,10 +329,10 @@ export function contextAction(G) {
         }
         // K3: Tordyveln's glitter ball, pushed east into the pool
         if (sc.glitterBall && !F.has('k3_pushed')) {
-            const b = sc.glitterBall, bx = glitterX(G), dx = bx - p.x;
+            const b = sc.glitterBall, bx = glitterX(G), dx = bx - (p.nudge?.x ?? p.x);
             const level = Math.abs(p.y - (heightOn(b.path, bx) ?? p.y)) < 0.45 * HL;
             if (level && dx >= b.push.min && dx <= b.push.max && p.facing > 0) {
-                return { id: 'push-glitter', label: CONTEXT.push, run: () => pushGlitter(G) };
+                return { id: 'push-glitter', label: CONTEXT.push, repeatPush: true, run: () => pushGlitter(G) };
             }
         }
         // P6: Skatan on her branch
@@ -431,10 +431,50 @@ export function ballPose(G) {
 }
 
 export function restorePuzzles(G, puz) {
+    // Keep earned beats, never a held button or a half-finished wait. A full
+    // plate is committed by its flag. Old saves have no partial count.
+    const beats = (value, total) => Number.isInteger(value) ? Math.min(total - 1, Math.max(0, value)) : 0;
+    G.puz.drum = beats(puz.drum, G.scenes.strand.drum.beats);
+    const c = G.scenes.kristall.crystals;
+    for (const id of c.plates) {
+        const n = beats(puz.crystal?.[id], c.beats);
+        if (n && !G.flags.has(id)) G.puz.crystal[id] = n;
+    }
     G.puz.ball = Number.isFinite(puz.ball) ? puz.ball : null;
     G.puz.glitter = Number.isFinite(puz.glitter) ? puz.glitter : null;
     if (G.flags.has('k3_pushed') && !G.flags.has('k3_ball')) G.flags.add('k3_ball');
     if (G.flags.has('p4_lit')) G.flags.add('lantern');
     // an interrupted roll is finished on reload: the river has washed the ball
     if (G.flags.has('p5_rolled') && !G.flags.has('p5_washed')) G.flags.add('p5_washed');
+}
+
+/** Feedback for actions already under way. No new timers, no hint level consumed. */
+export function puzzleFeedback(G) {
+    const { sceneDef: sc, puz: P, flags: F, player: p, areas } = G;
+    if (F.has('ended')) return null;
+    if (sc.drum && areas.has('grove') && !F.has('p1_fallen') && (P.drum || P.softDrum)) {
+        return { label: FEEDBACK.drum, stamp: 'hoof', value: P.drum, total: sc.drum.beats };
+    }
+    if (sc.seeds && P.still > 0 && !F.has(sc.seeds.flag)) {
+        return { label: FEEDBACK.seeds, value: P.still, total: sc.seeds.seconds };
+    }
+    const c = sc.crystals;
+    if (c && !F.has(c.flag) && areas.has('k-plates')) {
+        const hits = c.plates.reduce((sum, id) => sum + (F.has(id) ? c.beats : P.crystal[id] || 0), 0);
+        if (hits) return { label: FEEDBACK.crystals, stamp: 'gem', value: hits / c.beats, total: c.plates.length };
+    }
+    if (sc.plates && F.has('k3_ball') && !F.has('k3_open') && P.plate > 0) {
+        return { label: FEEDBACK.plate, value: P.plate, total: sc.plates[0].hold };
+    }
+    if (sc.lightning && areas.has('t-chasm') && !F.has('moon') && !F.has('t2_bridge') && p.mode === 'ground') {
+        const L = sc.lightning, t = (G.time + L.phase) % L.period;
+        return t < L.on ? { label: FEEDBACK.lightning, phase: 'open', value: L.on - t, total: L.on }
+            : { label: FEEDBACK.sky, phase: 'wait', value: L.period - t, total: L.period - L.on };
+    }
+    const b = sc.ball || sc.glitterBall;
+    if (b && (G.context?.repeatPush || p.pushHold)) {
+        const x = sc.ball ? ballX(G) : glitterX(G);
+        return { label: sc.ball ? FEEDBACK.ball : FEEDBACK.glitter, value: Math.abs(x - b.x0), total: Math.abs(b.edge - b.x0) };
+    }
+    return null;
 }

@@ -115,6 +115,8 @@ test('fish guidance uses the lane, real wait and drift; a stranded shell can rec
     G.puz.school.state = 'follow'; G.player.x = 24.3 * HL; G.player.y = 10.4 * HL;
     const following = cue(G, 'p5');
     assert.equal(following.instruction, W.steps.fishDrift);
+    assert.equal(following.controlText, '', 'do not repeat Stanna gömd');
+    assert.equal(cue(G, 'p5', { holdToHide: true }).controlText, W.controls.hideHold.keys);
     assert.ok(following.progress.value > .4 && following.progress.value < 1);
     G.player.inLane = null; G.player.x = 20 * HL; G.player.y = 12 * HL;
     assert.equal(cue(G, 'p5').action, 'emerge');
@@ -199,4 +201,35 @@ test('off-page goals point to a local exit, and selection never mutates simulati
     assert.equal(help.target.x, 0);
     assert.equal(help.instruction, W.route.land);
     assert.equal(JSON.stringify({ p: G.player, puz: G.puz, flags: [...G.flags] }), before);
+});
+
+test('ink on the first and last pages tracks a stroke while the horse is still on it', () => {
+    const G = stage('land', 79, -0.8);
+    const d = G.sceneDef.dashed.find(l => l.flag === 'p1_inked');
+    G.player.mode = 'streck';
+    G.player.streck = { d: { ...d, _ink: 0.42 } };
+    assert.equal(cue(G, 'p1').progress.value, 0.42);
+    const B = stage('viken', 8, 0, ['ch2_open', 'viken_arrived']);
+    const line = B.sceneDef.dashed.find(l => l.id.startsWith('p8-'));
+    B.player.mode = 'streck';
+    B.player.streck = { d: line, s: line._len / 2 };
+    assert.equal(cue(B, 'p8').progress.value, 0.5);
+});
+
+test('scattered fish wait at their actual location and give a full second chance near the timeout', () => {
+    const G = stage('kelp', 19, 9.5, ['ch2_open']);
+    const fish = G.puz.school;
+    Object.assign(fish, { state: 'wait', x: 25.3 * HL, y: 11 * HL, t: 0, wait: 11.9 });
+    const far = cue(G, 'p5');
+    assert.equal(far.instruction, W.steps.fishFind);
+    assert.equal(far.target.x, fish.x);
+    assert.equal(far.target.y, fish.y);
+    Object.assign(G.player, { x: 24.3 * HL, y: 10.4 * HL, mode: 'swim' });
+    assert.equal(cue(G, 'p5').instruction, W.steps.fishRejoin);
+    hide(G);
+    for (let n = 0; n < 36; n++) G.step({});
+    assert.equal(fish.state, 'wait');
+    assert.equal(cue(G, 'p5').progress.total, 0.8);
+    for (let n = 0; n < 70; n++) G.step({});
+    assert.equal(fish.state, 'follow');
 });

@@ -38,7 +38,7 @@ const PUZZLES = [
     { id: 'tree', scene: 'skog', areas: ['tree', 'crown'], solved: F => F.has('storm_source') },
     { id: 'k1', scene: 'kristall', areas: ['k-plates'], solved: F => F.has('k1_bridge'), seen: 'b:plates' },
     { id: 'k2', scene: 'kristall', areas: ['k-lake'], solved: F => F.has('egg_e4'), seen: 'b:lake' },
-    { id: 'k3', scene: 'kristall', areas: ['k-beetle', 'k-gate'], solved: F => F.has('k3_open'), seen: 'b:glitter' },
+    { id: 'k3', scene: 'kristall', areas: ['k-beetle', 'k-gate'], solved: F => F.has('egg_e8'), seen: 'b:glitter' },
     { id: 'spring', scene: 'kristall', areas: ['k-spring'], solved: F => F.has('topp_reached'), needs: 'k3_open' },
     { id: 't1', scene: 'topp', areas: ['t-wind'], solved: F => F.has('wind_passed') },
     { id: 't2', scene: 'topp', areas: ['t-chasm'], solved: F => F.has('t2_bridge'), seen: 'b:blixtbro' },
@@ -46,7 +46,7 @@ const PUZZLES = [
     { id: 'summit', scene: 'topp', areas: ['t-climb', 't-summit'], solved: F => F.has('cloud_met'), needs: 't2_bridge' }
 ];
 // the flag that frees each of these puzzles' eggs before it is picked up
-const FREED = { p1: 'p1_fallen', p5: 'p5_washed', p4: 'p4_lit' };
+const FREED = { p1: 'p1_fallen', p5: 'p5_washed', p4: 'p4_lit', k3: 'k3_open' };
 /** Klo's measurements for the notebook's "Häst eller sköldpadda?": what was done with the hooves, with the shell, and
  *  his other readings, each written in once it has happened (the flag that says so). */
 const MEASURES = [
@@ -283,6 +283,7 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     function available(pz) { return !pz.needs || F.has(pz.needs); }
     function activePuzzle() {
+        if (F.has('ended')) return null;
         const open = PUZZLES.filter(pz => !pz.solved(F) && available(pz));
         return open.find(pz => pz.scene === G.sceneId && pz.areas.some(a => G.areas.has(a)) && (!pz.seen || F.has(pz.seen))) || null;
     }
@@ -332,11 +333,12 @@ export function createStory(G, io) {
     }
     function nextHint() {
         if (F.has('ended')) return { puzzle: null, text: null };
+        // Once the last egg is home, the way back takes priority over an optional detour.
+        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) return ladder('nest');
         const pz = activePuzzle() || peakStep();
         // the puzzle is done and its egg lies free: say so, not how to solve it again (5 November)
         if (pz && FREED[pz.id] && F.has(FREED[pz.id])) return { puzzle: pz.id, level: 0, text: HINTS.pickup[0] };
         if (pz) return ladder(pz.id);
-        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) return ladder('nest');
         const next = nextEggPuzzle();
         // the eggs inside the mountain need the light and the way there first
         if (next && IN_MOUNTAIN.has(next.id) && !F.has('lantern')) return F.has('storm_source') || F.has('cave_reached') ? ladder('cave') : ladder('source');
@@ -683,45 +685,64 @@ export function createStory(G, io) {
         const sp = G.scenes.strand.spots;
         G.player.vx = 0;
         await fx('focus', { x: sp.nest.x, y: sp.nest.y - 0.6 * HL, zoom: 1.0, fit: ['tukan', 'klo'] });
-        await say(STORY.finale);
-        await fx('eggsToNest', {});
-        G.flag('eggs_in_nest');
-        setupActors(); // Skatan and Tordyveln come to see
-        Object.assign(G.actors.moln, { scene: 'strand', x: sp.cloudSky.x, y: sp.cloudSky.y, pose: 'hope', visible: true });
-        await fx('cloudArrive', {});
-        await say(STORY.gather);
-        await say(STORY.forgive);
-        await say(STORY.finale2);
-        await fx('moonDraw', {});
-        G.flag('moon'); G.storm = stormLevel(F);
-        clue('moon');
-        G.actors.moln.pose = 'happy';
-        await fx('moonrise', {});
-        // Alva draws the stars round Mira's moon
-        await say(STORY.alvaStars);
-        await fx('starsDraw', {});
-        G.flag('alva_stars');
-        await fx('starsShine', {});
-        await say(STORY.moonUp);
-        const moonTold = ui().caption?.(STORY.moonCaption, 3200);
-        await fx('hatch', {});
-        await moonTold;
-        G.flag('hatched');
-        await say(STORY.hatch);
-        const watchTold = ui().caption?.(STORY.watchCaption, 2600);
-        await fx('gift', {});
-        await watchTold;
-        G.flag('watch_given');
+        if (!F.has('eggs_in_nest')) {
+            await say(STORY.finale);
+            await fx('eggsToNest', {});
+            G.flag('eggs_in_nest');
+            setupActors(); // Skatan and Tordyveln come to see
+        }
+        // On a return visit setupActors has already placed the guests and Molnet.
+        if (!F.has('moon')) {
+            await fx('cloudArrive', {});
+            await say(STORY.gather);
+            await say(STORY.forgive);
+            await say(STORY.finale2);
+            await fx('moonDraw', {});
+            G.flag('moon'); G.storm = stormLevel(F);
+            clue('moon');
+            G.actors.moln.pose = 'happy';
+            io.save?.();
+            await fx('moonrise', {});
+        }
+        if (!F.has('alva_stars')) {
+            await say(STORY.alvaStars);
+            await fx('starsDraw', {});
+            G.flag('alva_stars');
+            io.save?.();
+            await fx('starsShine', {});
+        }
+        if (!F.has('hatched')) {
+            await say(STORY.moonUp);
+            const moonTold = ui().caption?.(STORY.moonCaption, 3200);
+            await fx('hatch', {});
+            await moonTold;
+            G.flag('hatched');
+            io.save?.();
+        }
+        if (!F.has('watch_given')) {
+            await say(STORY.hatch);
+            const watchTold = ui().caption?.(STORY.watchCaption, 2600);
+            await fx('gift', {});
+            await watchTold;
+            G.flag('watch_given');
+        }
         await say(STORY.gift);
         if (G.actors.klo) G.actors.klo.pose = 'faint';
         await say(STORY.faint);
         await say(STORY.skataGift);
         G.flag('skata_gift');
         if (G.actors.skata) G.actors.skata.pose = 'idle';
+        G.flag('epilogue_pending');
         G.flag('ended');
         G.setCheckpoint('nest');
         io.save?.({ ended: true });
+        await finishAtTable();
+    }
+
+    async function finishAtTable() {
         await fx('epilogue', {});
+        F.delete('epilogue_pending');
+        io.save?.({ ended: true });
         if (G.actors.klo) G.actors.klo.pose = 'idle';
         await fx('ending', {});
         // while the ending card covered the page, the guests went home: Skatan to her tree, Tordyveln with his new
@@ -948,6 +969,10 @@ export function createStory(G, io) {
             if (F.has('coin_given') && !F.has('egg_e7')) collectEgg(G, 'e7');
             if (F.has('cloud_met') && !F.has('egg_e5')) collectEgg(G, 'e5');
             setupActors();
+            if (F.has('epilogue_pending') && F.has('ended')) {
+                beat('finale', finishAtTable);
+                return;
+            }
             if (!done('arrive')) arrive();
             if (F.has('cloud_met') && G.sceneId === 'topp' && !F.has('ended')) rideHome();
             else if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL && !F.has('ended') && G.sceneId === 'strand') maybeFinale(true);

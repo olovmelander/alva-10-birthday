@@ -17,6 +17,7 @@
  *   - The rubbed-out outline (V5) and the great gallop (G1) are counted in puzzles.mjs.
  */
 import { createPlayer, stepPlayer, Terrain, STEP, HL, C, cond, heightOn, pointAt, lineLength } from '../../src/sim.mjs';
+import { stepAction } from '../../src/presses.mjs';
 import { createGroundGuard } from '../../src/ground-guard.mjs';
 import { createPuzzleState, stepPuzzles, contextAction, applyShowers, stepShowers, lightsFound, restorePuzzles } from './puzzles.mjs';
 import { SCENES, CHECKPOINTS, LIGHT_TOTAL } from './content/world.mjs';
@@ -129,9 +130,7 @@ export function createGame() {
             const simInput = { x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop && !emerge,
                 hide: !inp.hop && (!!inp.hide || (!!inp.duck && !p.hidden && !p.hideQueued)),
                 hideRelease: !!inp.hideRelease || emerge, hopHeld: !!inp.hopHeld && !emerge };
-            if (inp.act && !inp.hop && !simInput.hide && !p.hidden && G.context) {
-                const c = G.context; G.emit('context', { id: c.id }); c.run();
-            }
+            stepAction(G, inp, simInput.hide);
             if (!locked && inp.tapHero && !p.hidden) neigh();
             airHide(simInput, events);
             climbOut(simInput, events);
@@ -184,6 +183,9 @@ export function createGame() {
             for (const f of data.flags || []) G.flags.add(f);
             G.frozen = null;
             G.checkpoint = CHECKPOINTS[data.checkpoint] ? data.checkpoint : 'start';
+            // Older saves could fire in the last stride of the automatic
+            // gallop. Complete that landing before constructing the terrain.
+            if (G.checkpoint === 'fog' && ['dent1', 'dent2', 'dent3'].every(f => G.flags.has(f))) G.flags.add('dent4');
             Object.assign(G.puz, createPuzzleState());
             restorePuzzles(G, data.puz || {});
             const cp = CHECKPOINTS[G.checkpoint];

@@ -47,7 +47,7 @@ test('calling Klo releases live multitouch captures and cannot replay their rele
     assert.equal(input.state().hideHeld, true);
     chat();
     assert.equal(ui.stickZone.captured.size + ui.hideBtn.captured.size, 0);
-    assert.deepEqual(input.state(), { x: 0, y: 0, hopHeld: false, hideHeld: false });
+    assert.deepEqual(input.state(), { x: 0, y: 0, hopHeld: false, hideHeld: false, actHeld: false });
     input.consume();
     fire(ui.stickZone, 'pointerup', { pointerId: 1, clientX: 98, clientY: 80 });
     fire(ui.hideBtn, 'pointerup', { pointerId: 2 });

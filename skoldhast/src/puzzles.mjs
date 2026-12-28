@@ -16,6 +16,9 @@ import { createP3State, resetP3, stepP3, p3Context } from './hill-puzzle.mjs';
 
 const near = (a, b, r) => Math.abs(a - b) <= r;
 
+// The waiting fish are easier to win back. The guide and the school use the same clock.
+export const FISH = { reach: 4 * HL, first: 1.2, rejoin: 0.8 };
+
 export function createPuzzleState() {
     return {
         pools: {},            // id → { ripple, still }
@@ -32,7 +35,6 @@ export function createPuzzleState() {
         pencils: 0,           // carried, unused pencils
         glimpse: {},          // id → 0..1 (lying down / hiding)
         pinwheels: {},        // id → spin speed
-        inkT: {},             // dashed id → 0..1 while inking
         deepest: 0,           // for Djupmätaren
         neighs: { land: false, water: false },
         tally: 0,             // Klo's signs: <0 sköldpadda, >0 häst
@@ -181,7 +183,7 @@ export function stepPuzzles(G, events, dt) {
             // they swim back to their bed (a fresh game or a far jump puts them there at once)
             if (Math.hypot(sch.x - home.x, sch.y - home.y) > h(12)) { sch.x = home.x; sch.y = home.y; }
             sch.x += (home.x - sch.x) * Math.min(1, dt * 0.8); sch.y += (home.y - sch.y) * Math.min(1, dt * 0.8);
-            if (hidden && dHome < h(4)) { sch.t += dt; if (sch.t > 1.2) { sch.state = 'follow'; G.emit('schoolFollow', {}); } }
+            if (hidden && dHome < FISH.reach) { sch.t += dt; if (sch.t > FISH.first) { sch.state = 'follow'; G.emit('schoolFollow', {}); } }
             else sch.t = 0;
         } else if (sch.state === 'follow') {
             sch.x += (p.x - sch.x) * Math.min(1, dt * 1.5);
@@ -192,9 +194,9 @@ export function stepPuzzles(G, events, dt) {
             // hide near them again and they come back; swim far away or leave them long and they go home
             const dSchool = Math.hypot(p.x - sch.x, p.y - sch.y);
             sch.wait = (sch.wait || 0) + dt;
-            if (hidden && dSchool < h(4)) { sch.t += dt; if (sch.t > 0.8) { sch.state = 'follow'; G.emit('schoolFollow', {}); } }
+            if (hidden && dSchool < FISH.reach) { sch.t += dt; if (sch.t > FISH.rejoin) { sch.state = 'follow'; G.emit('schoolFollow', {}); } }
             else sch.t = 0;
-            if (sch.state === 'wait' && (dSchool > h(8) || sch.wait > 12)) { sch.state = 'home'; sch.t = 0; }
+            if (sch.state === 'wait' && (dSchool > h(8) || (sch.wait > 12 && !sch.t))) { sch.state = 'home'; sch.t = 0; }
         }
     } else if (sc.school && F.has('p5_lit')) {
         // after the story the lamps of Mörka valvet still know the shell that showed them in: hide under the roof and
@@ -401,7 +403,7 @@ export function contextAction(G) {
             if (d > -h(0.2) && d < h(1.5)) {
                 const next = S.stone + p.facing;
                 // the sköldhäst follows the stone one notch, so the next Knuffa is right there
-                if (next >= 0 && next <= sc.rail.notches) add(Math.abs(d) / HL, { id: 'knuffa', label: CONTEXT_LABELS.push, run: () => { S.stone = next; p.nudge = { x: from + p.facing * sc.rail.step, t: 1.2 }; G.emit('push', { notch: next, target: sc.rail.target }); } });
+                if (next >= 0 && next <= sc.rail.notches) add(Math.abs(d) / HL, { id: 'knuffa', label: CONTEXT_LABELS.push, repeatPush: true, run: () => { S.stone = next; p.nudge = { x: from + p.facing * sc.rail.step, t: 1.2 }; G.emit('push', { notch: next, target: sc.rail.target }); } });
             }
         }
         // ropes (P4 plank) and pull ropes (P7 shutter 3)

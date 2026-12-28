@@ -21,7 +21,7 @@
 import { HL } from '../../src/sim.mjs';
 import { STORY, HINTS, OWN_HINTS, GOALS, POINT, CLUES, CLUE_ORDER, FACTS, FACT_ORDER, POSTCARDS, CHATTER, BALK, WORDS } from './content/sv.mjs';
 import { LIGHT_TOTAL, LIGHTS_ON, LIGHT_IDS } from './content/world.mjs';
-import { lightsFound, lightFlag, collectLight, lightState, cometState } from './puzzles.mjs';
+import { lightsFound, lightFlag, collectLight, lightState, cometState, gapRunup } from './puzzles.mjs';
 
 const h = (v) => v * HL;
 
@@ -164,7 +164,7 @@ export function createStory(G, io) {
         a.x = x; a.y = gy; a.scene = G.sceneId; a.vx = 0;
         return true;
     }
-    function novaFollows() { return F.has('breakfast') && !(G.sceneId === 'mane' && F.has('ended') && G.areas.has('crater') && false); }
+    function novaFollows() { return F.has('breakfast'); }
     function setupActors() {
         const sc = G.sceneId, sp = G.sceneDef.spots, p = G.player;
         const nova = actor('nova', { visible: true, scene: sc, follow: novaFollows() });
@@ -280,6 +280,22 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     function available(pz) { return !pz.needs || F.has(pz.needs); }
     function activePuzzle() {
+        if (F.has('ended')) return null;
+        const byId = id => PUZZLES.find(pz => pz.id === id);
+        if (gapRunup(G)) return byId('r5');
+        // The last pages have a single route. Backing up for a run-up can leave the
+        // area that started a puzzle. Klo should still know what comes next.
+        if (G.sceneId === 'vinter' && F.has('ride') && !F.has('caught')) return byId(F.has('ride_done') ? 'f1' : 'g1');
+        if (G.sceneId === 'sudd' && F.has('rocket_gone')) {
+            if (F.has('outline_gone')) return F.has('self_drawn') ? null : byId('v5');
+            if (F.has('bridge_crossed')) return byId('v4');
+            if (F.has('bridge_refused')) return byId('v3');
+            if (F.has('fogd3') || G.areas.has('lastBridge')) return byId('bridge');
+            if (!F.has('dent4')) return byId('v1');
+            const next = G.sceneDef.fogGroups.find(fg => !F.has(fg.id));
+            // Wait under the shell to reveal a line, then gallop to draw it.
+            return byId(next && !F.has(next.flag) ? 'v2' : 'v1');
+        }
         const open = PUZZLES.filter(pz => !pz.solved(F) && available(pz));
         return open.find(pz => pz.scene === G.sceneId && pz.areas.some(a => G.areas.has(a))) || null;
     }
@@ -319,8 +335,11 @@ export function createStory(G, io) {
         if (F.has('ended')) return { puzzle: null, text: null };
         if (!F.has('breakfast')) return ladder('m1');
         const fl = freeLight();
-        if (fl && (fl.how === 'belt' || fl.how === 'melt')) return { puzzle: 'pickup', level: 0, text: HINTS.pickup[0] };
         const pz = activePuzzle();
+        // An uncollected light on the other side of a page must not mask a local puzzle.
+        if (fl && (fl.how === 'belt' || fl.how === 'melt') && (!pz || pz.id === 's2' || pz.id === 'r3')) {
+            return { puzzle: 'pickup', level: 0, text: HINTS.pickup[0] };
+        }
         if (pz) return ladder(pz.hints || pz.id);
         const n = lightsFound(G);
         if (F.has('moon_whole')) return ladder('home');
@@ -367,8 +386,10 @@ export function createStory(G, io) {
         if (who === 'sudd') return beat('suddTalk', () => say([['sudd', STORY.suddTalk[chatter.sudd++ % STORY.suddTalk.length]]]), { once: false });
         // S2: at the belt, talking to Nova blinks the order again (before her claw would point at the belt's light)
         if (who === 'nova' && G.sceneId === 'stjarn' && G.areas.has('belt') && !F.has('belt_lit') && !F.has('ended')) {
-            fx('beltBlink', {});
-            return beat('talk', () => say([STORY.belt[2]]), { once: false });
+            return beat('talk', async () => {
+                await say([STORY.belt[2]]);
+                await fx('beltBlink', { lesson: true });
+            }, { once: false });
         }
         if (who === 'nova' && !F.has('ended')) {
             const pt = pointer();
@@ -696,19 +717,24 @@ export function createStory(G, io) {
     function drawnSelf() {
         beat('drawnSelf', async () => {
             G.selfDrawing = false;
-            await fx('selfWhole', {});
-            G.flag('self_drawn');
+            if (!F.has('self_drawn')) {
+                await fx('selfWhole', {});
+                G.flag('self_drawn');
+            }
             stage();
-            await say(STORY.drawnSelf);
-            clue('colour');
             G.actors.sudd.size = 0.4;
-            await say(STORY.sudd4);
-            await say(STORY.alva1);
-            await say(STORY.alva2);
-            await say(STORY.tenth);
-            await fx('starDraw', {});
-            collectLight(G, 'l10');
-            G.flag('tenth_drawn');
+            if (!F.has('tenth_drawn')) {
+                await say(STORY.drawnSelf);
+                clue('colour');
+                await say(STORY.sudd4);
+                await say(STORY.alva1);
+                await say(STORY.alva2);
+                await say(STORY.tenth);
+                await fx('starDraw', {});
+                collectLight(G, 'l10');
+                G.flag('tenth_drawn');
+                io.save?.();
+            }
             await say(STORY.tenthDone);
             await say(STORY.newJob);
             await fx('pipCalls', {});
@@ -756,45 +782,78 @@ export function createStory(G, io) {
             G.setCheckpoint('home');
         });
     }
+    // A player can close the page during the long conversation. Resume at the next
+    // unfinished action, with the drawing, the dome and the notebook in agreement.
     function finale() {
         if (F.has('ended') || !F.has('moon_whole')) return;
         beat('finale', async () => {
             const sp = G.scenes.mane.spots;
             G.player.vx = 0;
             stage();
-            await fx('focus', { x: sp.novaBed.x, y: sp.novaBed.y - 2.5 * HL, zoom: 0.85, fit: ['nova', 'klo'] });
-            await say(STORY.finale);
-            await fx('lightsHome', {});
-            G.flag('lights_home');
-            await say(STORY.gold);
-            await fx('gold', {});
-            G.flag('gold');
-            await say(STORY.constellation);
-            await fx('constellationDraw', {});
-            G.flag('constellation');
-            await say(STORY.constellationDone);
+            const p = G.player, sd = G.actors.sudd;
+            // Keep Suddet out of Klo's claws while they talk to each other.
+            if (sd) place(sd, p.x + p.facing * 0.95 * HL);
+            await fx('focus', { x: sp.novaBed.x, y: sp.novaBed.y - 2.5 * HL, zoom: 0.85, fit: ['nova', 'klo'], finale: true });
+            if (!F.has('lights_home')) {
+                await say(STORY.finale.slice(0, 1));
+                await fx('lightsHome', {});
+                G.flag('lights_home');
+                // "Alla tio. Precis där de satt." Once they are back, where we can count them.
+                await say(STORY.finale.slice(1));
+            }
+            if (!F.has('gold')) {
+                await say(STORY.gold);
+                await fx('gold', {});
+                G.flag('gold');
+            }
+            if (!F.has('constellation')) {
+                await say(STORY.constellation);
+                await fx('constellationDraw', {});
+                G.flag('constellation');
+                io.save?.();
+            }
+            // Older saves recorded the telescope but had no separate lamp flag.
+            const lightLamps = !F.has('supernova') && !F.has('telescope');
+            if (lightLamps) await say(STORY.constellationDone);
             mood('supernova');
             G.actors.nova.eyes = 'open';
-            await fx('supernova', {});
-            await say(STORY.supernova);
-            await say(STORY.telescope);
-            G.flag('telescope');
-            await say(STORY.ink);
-            G.flag('notes_ink');
+            if (lightLamps) {
+                await fx('supernova', {});
+                await say(STORY.supernova);
+                G.flag('supernova');
+            }
+            if (!F.has('telescope')) {
+                await say(STORY.telescope.slice(0, 1));
+                await fx('giveTelescope', {});
+                G.flag('telescope');
+                io.save?.();
+            }
+            if (!F.has('notes_ink')) {
+                await say(STORY.telescope.slice(1));
+                await say(STORY.ink);
+                G.flag('notes_ink');
+            }
             await say(STORY.moonJoke);
             const told = ui().caption?.(STORY.finaleCaption, 3400);
             await fx('finishedSky', {});
             await told;
+            // Preserve permanent completion even if the player leaves at the table.
+            G.flag('epilogue_pending');
             G.flag('ended');
             G.setCheckpoint('home');
             io.save?.({ ended: true });
-            await fx('epilogue', {});
-            await fx('ending', {});
-            mood('ordinary');
-            G.actors.nova.eyes = 'half';
-            setupActors();
-            await fx('focus', null);
+            await finishAtTable();
         });
+    }
+    async function finishAtTable() {
+        await fx('epilogue', {});
+        G.unflag('epilogue_pending');
+        io.save?.({ ended: true });
+        await fx('ending', {});
+        mood('ordinary');
+        G.actors.nova.eyes = 'half';
+        setupActors();
+        await fx('focus', null);
     }
 
     // --------------------------------------------------------------------------
@@ -802,7 +861,7 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     let stillT = 0, gallopT = 0, answerAt = null;
     function afterStory(dt) {
-        if (!F.has('ended')) return;
+        if (!F.has('ended') || current?.id === 'finale') return;
         const p = G.player, still = p.mode === 'ground' && Math.abs(p.vx) < 15 && !G.busy && !current;
         stillT = still ? stillT + dt : 0;
         // Tukankrabban's answer, a little while into free play
@@ -859,7 +918,9 @@ export function createStory(G, io) {
             if (id === 'gap') G.setCheckpoint('gap');
             if (intro && id === 'gap' && !F.has('gap_drawn')) beat('gap', () => { halt(); return about([75, 90, -2.4, 0.6], () => say(STORY.gap)); });
         } else if (sc === 'sudd') {
-            if (id === 'fog') G.setCheckpoint('fog');
+            // The first gallop enters the fog a few steps before dent4
+            // becomes solid. Save on landing, or on walking back here later.
+            if (id === 'fog' && F.has('dent4')) G.setCheckpoint('fog');
             if (id === 'fog' && !F.has('self_drawn')) io.audio?.silence?.(true);
             if (intro && id === 'fog' && !F.has('fog1_lit')) beat('fog', async () => { stage(); await say(STORY.fog); await say(STORY.fog2); G.later(6, () => think(STORY.fogSqueak, { gap: 30 })); });
             if (id === 'lastBridge') G.setCheckpoint('lastBridge');
@@ -942,6 +1003,7 @@ export function createStory(G, io) {
             if (e.flag === 'wagon_drawn') wagonDone();
             if (e.flag === 'bear_nose') bearWakes();
             if (e.flag === 'dent1') thinkOnce('whiteDraw', STORY.whiteDraw);
+            if (e.flag === 'dent4') G.setCheckpoint('fog');
             if (e.flag === 'moon_whole') rimHeals();
         }),
         G.on('ink', (e) => { if (e.id === 'wagonLine') { const n = G.sceneDef.dashed?.find(d => d.id === 'wagonLine')?.stars?.length || 7; const k = Math.floor(e.t * n + 0.001); if (k > (G.puz.wagonStar || 0)) { G.puz.wagonStar = k; G.emit('wagonStar', { n: k }); thinkOnce('wagonStar', STORY.wagonStar); } } }),
@@ -1007,7 +1069,7 @@ export function createStory(G, io) {
             await fx('fadeIn', {});
             stage();
             await say(STORY.belt);
-            await fx('beltBlink', {});
+            await fx('beltBlink', { lesson: true });
         });
     }
     function bearWakes() {
@@ -1093,6 +1155,10 @@ export function createStory(G, io) {
             if (F.has('comet_rest')) collectLight(G, 'l8');
             if (F.has('tenth_drawn')) collectLight(G, 'l10');
             setupActors();
+            if (F.has('ended') && F.has('epilogue_pending')) {
+                beat('finale', finishAtTable);
+                return;
+            }
             if (!done('arrive')) arrive();
             else if (F.has('box_landed') && !done('breakfast')) breakfast();
             replayUnfinished();

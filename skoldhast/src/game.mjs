@@ -6,6 +6,7 @@
  * event bus. main.mjs calls G.step(input) at 120 Hz and renders in between.
  */
 import { createPlayer, stepPlayer, Terrain, STEP, HL, cond } from './sim.mjs';
+import { stepAction } from './presses.mjs';
 import { createGroundGuard } from './ground-guard.mjs';
 import { createPuzzleState, stepPuzzles, contextAction, shakeShells, resetUncommitted } from './puzzles.mjs';
 import { SCENES, CHECKPOINTS, RELEASED_CHAPTER } from './content/world.mjs';
@@ -135,9 +136,7 @@ export function createGame({ released = RELEASED_CHAPTER } = {}) {
             const simInput = { x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop && !emerge,
                 hide: !inp.hop && (!!inp.hide || (!!inp.duck && !G.player.hidden && !G.player.hideQueued)),
                 hideRelease: !!inp.hideRelease || emerge, hopHeld: !!inp.hopHeld && !emerge };
-            if (inp.act && !inp.hop && !simInput.hide && !G.player.hidden && G.context) {
-                const c = G.context; G.emit('context', { id: c.id }); c.run();
-            }
+            stepAction(G, inp, simInput.hide);
             if (G.auto) { G.player.auto = G.auto; } else G.player.auto = null;
             if (!locked && inp.tapHero && !G.player.hidden) neigh();
             const before = { x: G.player.x, y: G.player.y };

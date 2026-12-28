@@ -6,6 +6,7 @@
  * is Adventure 1's own simulation (src/sim.mjs), unchanged.
  */
 import { createPlayer, stepPlayer, Terrain, STEP, HL, C, cond } from '../../src/sim.mjs';
+import { stepAction } from '../../src/presses.mjs';
 import { createGroundGuard } from '../../src/ground-guard.mjs';
 import { createPuzzleState, stepPuzzles, contextAction, applyPushes, applyWinds, stepWeather, eggsFound, restorePuzzles } from './puzzles.mjs';
 import { SCENES, CHECKPOINTS, EGG_TOTAL } from './content/world.mjs';
@@ -94,9 +95,7 @@ export function createGame() {
             const simInput = { x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop && !emerge,
                 hide: !inp.hop && (!!inp.hide || (!!inp.duck && !G.player.hidden && !G.player.hideQueued)),
                 hideRelease: !!inp.hideRelease || emerge, hopHeld: !!inp.hopHeld && !emerge };
-            if (inp.act && !inp.hop && !simInput.hide && !G.player.hidden && G.context) {
-                const c = G.context; G.emit('context', { id: c.id }); c.run();
-            }
+            stepAction(G, inp, simInput.hide);
             if (!locked && inp.tapHero && !G.player.hidden) neigh();
             stepWeather(G, events);
             applyPushes(G, dt, events);
@@ -135,7 +134,7 @@ export function createGame() {
             return {
                 flags: [...G.flags].filter(f => !TRANSIENT.has(f)).sort(),
                 checkpoint: G.checkpoint,
-                puz: { ball: G.puz.ball, glitter: G.puz.glitter }
+                puz: { ball: G.puz.ball, glitter: G.puz.glitter, drum: G.puz.drum, crystal: { ...G.puz.crystal } }
             };
         },
         restore(data) {

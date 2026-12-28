@@ -45,6 +45,14 @@ export function createTrace(initial, { stopAt, allowReverse = false, tapRadius =
     let anchors = initial.map(p => p.slice()), progress = 0, reversed = false, previous = null, saved = null;
     const ordered = () => reversed ? anchors.slice().reverse() : anchors;
     const limit = () => Math.min(anchors.length, stopAt || anchors.length);
+    // A circle starts and finishes at the same dot. Its second dot determines
+    // the direction. Do not decide from a floating point tie at the first one.
+    const closed = () => anchors.length > 3 && distance(anchors[0], anchors.at(-1)) < 0.01;
+    function direction(point) {
+        if (!allowReverse || stopAt) return;
+        if (!progress && !closed()) reversed = distance(point, anchors.at(-1)) < distance(point, anchors[0]);
+        else if (progress === 1 && closed()) reversed = distance(point, anchors.at(-2)) < distance(point, anchors[1]);
+    }
     function radius(points, index) {
         const gaps = [];
         if (index) gaps.push(distance(points[index], points[index - 1]));
@@ -54,7 +62,7 @@ export function createTrace(initial, { stopAt, allowReverse = false, tapRadius =
     return {
         begin(point) {
             saved = { progress, reversed };
-            if (!progress && allowReverse && !stopAt && distance(point, anchors.at(-1)) < distance(point, anchors[0])) reversed = true;
+            direction(point);
             previous = point.slice();
             const points = ordered(), before = progress;
             if (progress < limit() && distance(point, points[progress]) <= tapRadius) progress++;
@@ -62,6 +70,7 @@ export function createTrace(initial, { stopAt, allowReverse = false, tapRadius =
         },
         move(point) {
             if (!previous) return 0;
+            direction(point);
             const points = ordered(), before = progress;
             let lastT = -1;
             while (progress < limit()) {
@@ -78,9 +87,25 @@ export function createTrace(initial, { stopAt, allowReverse = false, tapRadius =
         cancel() { if (saved) { progress = saved.progress; reversed = saved.reversed; } previous = saved = null; },
         reset() { progress = 0; reversed = false; previous = saved = null; },
         setAnchors(next) { anchors = next.map(p => p.slice()); previous = null; progress = Math.min(progress, limit()); },
+        get reversed() { return reversed; },
         get points() { return ordered().map(p => p.slice()); },
         get progress() { return progress; },
         get total() { return limit(); },
         get complete() { return progress >= limit(); }
     };
+}
+
+/** Follow the dense path up to a completed checkpoint. A closed drawing (moon,
+ * star, fin) visits its first point twice. Only its last visit completes the loop. */
+export function guideThrough(line, path, count) {
+    if (!count) return [];
+    if (line === path) return path.slice(0, count);
+    const target = path[count - 1];
+    if (count === path.length && distance(target, line.at(-1)) < 0.01) return line;
+    let cut = 0, best = Infinity;
+    for (let i = 0; i < line.length; i++) {
+        const d = distance(line[i], target);
+        if (d < best) { best = d; cut = i; }
+    }
+    return line.slice(0, cut + 1);
 }

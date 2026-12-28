@@ -266,7 +266,12 @@ test('a gamepad plays, navigates menus and reports itself as the device in use',
     assert.equal(tick().hideUp, true);
     buttons[PAD.x].pressed = true;
     assert.equal(tick().act, true);
+    assert.equal(input.state().actHeld, true);
+    assert.ok(!tick().act, 'holding X never sends a second action edge');
+    gp.connected = false; tick();
+    assert.equal(input.state().actHeld, false);
     buttons[PAD.x].pressed = false;
+    gp.connected = true;
     buttons[PAD.y].pressed = true;
     assert.equal(tick().tapKlo, true);
     buttons[PAD.y].pressed = false; tick();
@@ -313,7 +318,7 @@ test('overlapping hide keys release only after the last one, and blur clears all
     assert.equal(input.consume().hideUp, true);
     down('s'); down(' '); down('d'); input.consume();
     fire(win, 'blur');
-    assert.deepEqual(input.state(), { x: 0, y: 0, hopHeld: false, hideHeld: false });
+    assert.deepEqual(input.state(), { x: 0, y: 0, hopHeld: false, hideHeld: false, actHeld: false });
     assert.equal(input.consume().hideUp, true);
     down(' ', true);
     assert.equal(input.consume().hop, false, 'a held key cannot reactivate after focus returns');
@@ -333,4 +338,26 @@ test('text fields and panels retain their keys; disabled action buttons do nothi
     fire(ui.actBtn, 'pointerdown', { pointerId: 1 });
     fire(ui.actBtn, 'click', { detail: 0 });
     assert.equal(input.consume().act, false);
+});
+
+test('keyboard and touch holds have a single edge and end on release, blur or lost capture', t => {
+    const { win, input, ui, down, up } = inputHarness(t);
+    down('e');
+    assert.equal(input.consume().act, true);
+    assert.equal(input.state().actHeld, true);
+    down('e', true);
+    assert.ok(!input.consume().act);
+    up('e');
+    assert.equal(input.state().actHeld, false);
+    down('Enter');
+    assert.equal(input.state().actHeld, true);
+    fire(win, 'blur');
+    assert.equal(input.state().actHeld, false);
+    for (const end of ['pointercancel', 'pointerup', 'lostpointercapture']) {
+        fire(ui.actBtn, 'pointerdown', { pointerId: 7 });
+        assert.equal(input.consume().act, true);
+        assert.equal(input.state().actHeld, true);
+        fire(ui.actBtn, end, { pointerId: 7 });
+        assert.equal(input.state().actHeld, false);
+    }
 });

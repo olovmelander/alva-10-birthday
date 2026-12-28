@@ -26,6 +26,64 @@ const el = (tag, cls, text) => {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HL_PX = 200; // world units per horse length
 
+// A pencil tally lives on the existing goal note. Rebuild only when the
+// kind of mark changes. A half-filled crystal means one of its two beats.
+const stamps = {
+    hoof: 'M6 17 C0 11 2 3 10 2 C18 2 20 12 14 17 L11 15 C16 9 13 6 10 6 C6 6 5 11 9 15 Z',
+    gem: 'M3 7 L7 3 L14 3 L18 7 L10 18 Z M3 7 L18 7 M7 7 L10 18 L13 7',
+    star: 'M10 1 L13 7 L19 7 L14 12 L15 18 L10 15 L4 18 L5 12 L1 7 L8 6 Z'
+};
+
+function createFeedback(goal) {
+    const row = el('span', 'sk-tally'), label = el('span', 'sk-tally-label');
+    const ink = el('span', 'sk-tally-ink'), count = el('span', 'sk-tally-count');
+    ink.setAttribute('aria-hidden', 'true');
+    row.append(label, ink, count);
+    row.hidden = true;
+    goal.appendChild(row);
+    let kind = '', last = -1;
+    return function feedback(task) {
+        if (!task || !task.total) { if (!row.hidden) row.hidden = true; return; }
+        const { stamp, total, value, phase } = task;
+        if (row.hidden) row.hidden = false;
+        if (label.textContent !== task.label) label.textContent = task.label;
+        const key = stamp ? stamp + total : phase || 'line';
+        if (kind !== key) {
+            kind = key; last = -1;
+            // Phase clocks always drain. Untimed actions fill as the player makes progress.
+            if (phase) row.dataset.phase = phase;
+            else delete row.dataset.phase;
+            ink.classList.toggle('marks', !!stamp);
+            ink.replaceChildren();
+            if (stamp) {
+                for (let i = 0; i < total; i++) {
+                    const mark = el('span', 'sk-tally-mark');
+                    const path = stamps[stamp];
+                    mark.innerHTML = `<svg viewBox="0 0 20 20" fill="none" stroke="#525043" stroke-linejoin="round" stroke-width="1.45"><path d="${path}"/><path class="fill" d="${path}" fill="currentColor"/></svg>`;
+                    ink.appendChild(mark);
+                }
+            } else ink.appendChild(el('span', 'sk-tally-stroke'));
+            count.classList.toggle('sr-only', !stamp && !phase);
+        }
+        const v = clamp(value, 0, total), level = stamp ? v : Math.round(100 * v / total);
+        if (phase) {
+            const seconds = Math.ceil(v) + ' s';
+            if (count.textContent !== seconds) count.textContent = seconds;
+        }
+        if (level === last) return;
+        last = level;
+        if (stamp) {
+            for (let i = 0; i < total; i++) {
+                ink.children[i].style.setProperty('--blank', (1 - clamp(v - i, 0, 1)) * 100 + '%');
+            }
+            count.textContent = Math.floor(v) + '/' + total;
+        } else {
+            ink.firstChild.style.transform = 'scaleX(' + level / 100 + ')';
+            if (!phase) count.textContent = level + '%';
+        }
+    };
+}
+
 export function createGuide(root, { img, portrait, speakerName = (who) => NAMES[who] || '', heroScreen, onGoalTap, onDismissHelp, voice = null } = {}) {
     // a recorded line keeps its bubble up until it has been said
     const heardFor = (who, text, ms) => Math.max(ms, (voice?.seconds(who, text) || 0) * 1000 + 800);
@@ -40,6 +98,7 @@ export function createGuide(root, { img, portrait, speakerName = (who) => NAMES[
     const goalLabel = el('span', 'sk-goal-label', UI.goalLabel);
     const goalText = el('span', 'sk-goal-text');
     goalEl.append(goalLabel, goalText);
+    const feedback = createFeedback(goalEl);
     goalEl.addEventListener('click', () => onGoalTap?.());
     top.appendChild(goalEl);
     let goalNow = '';
@@ -290,7 +349,7 @@ export function createGuide(root, { img, portrait, speakerName = (who) => NAMES[
     }
 
     return {
-        context,
+        context, feedback,
         /** `label` replaces the small "Mål" heading (the mission above the story's next purpose). */
         goal(text, label = null) {
             const t = text || '', head = label || UI.goalLabel;
@@ -349,7 +408,7 @@ export function createGuide(root, { img, portrait, speakerName = (who) => NAMES[
             layer.classList.toggle('off', !on);
             freeTop();
         },
-        clear() { hide(hintEl); hide(thinkEl); hide(tipEl); anchors.stick()?.classList.remove('idle'); thinking = false; context(null); },
+        clear() { feedback(null); hide(hintEl); hide(thinkEl); hide(tipEl); anchors.stick()?.classList.remove('idle'); thinking = false; context(null); },
         destroy() { topSize?.disconnect(); for (const t of timers.values()) clearTimeout(t); root.style.removeProperty('--sk-guide-free'); layer.remove(); }
     };
 }

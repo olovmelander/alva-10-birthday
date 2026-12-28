@@ -366,7 +366,7 @@ export function createNova(PIXI, pen) {
     pencilLoop(bands, pen, rimPts, { seed: 104 }); pencilLoop(bands, pen, bandPts, { seed: 105 }); pencilLoop(bands, pen, blockPts, { seed: 106 });
     body.addChild(bands);
     // the five lamps: a glow and a light on each painted dot
-    const lampC = new PIXI.Container(); body.addChild(lampC);
+    const lampC = new PIXI.Container(); lampC.label = 'nova-lamps'; body.addChild(lampC);
     const lamps = LAMP_X.map((x) => {
         const c = new PIXI.Container(); c.position.set(x, LAMP_Y);
         const glow = g(PIXI); halo(glow, 0, 0, 22, 0xffffff, 0.42, 6);
@@ -479,9 +479,15 @@ export function createNova(PIXI, pen) {
             lamps.forEach((L, i) => {
                 let a = ls.a;
                 if (s.talking && !rm && mood !== 'asleep') a *= 0.55 + 0.45 * Math.abs(Math.sin(t * 15 + i * 1.3));
-                L.dot.tint = ls.color; L.glow.tint = ls.color;
-                L.dot.alpha = a; L.glow.alpha = ls.glow * a;
-                L.glow.scale.set(mood === 'supernova' ? 1.5 : 1);
+                // Orion uses the left, centre and right lamps. The crab can turn,
+                // but the order the child sees must never turn with her.
+                const index = flip.scale.x < 0 ? lamps.length - 1 - i : i;
+                const teaching = s.beltLamp != null, lit = s.beltLamp === index;
+                L.dot.tint = L.glow.tint = lit ? PAL.lampGold : ls.color;
+                L.dot.alpha = teaching ? (lit ? 1 : 0.22) : a;
+                L.glow.alpha = teaching ? (lit ? 1 : 0) : ls.glow * a;
+                L.dot.scale.set(lit ? 1.75 : 1);
+                L.glow.scale.set(lit ? 2 : mood === 'supernova' ? 1.5 : 1);
             });
             lampNow = { color: ls.color, strength: ls.strength };
             steam.visible = mood === 'angry';

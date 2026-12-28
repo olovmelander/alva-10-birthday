@@ -25,12 +25,14 @@
  * the shower phase, the rubbed outline's strokes) are never saved.
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
-import { CONTEXT } from './content/sv.mjs';
+import { CONTEXT, FEEDBACK } from './content/sv.mjs';
 import { LIGHT_IDS, TRAVEL } from './content/world.mjs';
 
 const TOUCH = 0.85 * HL;
 const TALK = 2.6 * HL;
 const ROCKET_REACH = 2.2 * HL;
+
+const OUTLINE_PARTS = 12;
 
 export function createPuzzleState() {
     return {
@@ -257,7 +259,7 @@ export function stepPuzzles(G, events, dt) {
         if (still) {
             P.fogStill += dt;
             if (P.fogStill >= fg.seconds) { P.fogStill = 0; G.flag(fg.flag); G.emit('fogLit', { n: fg.n }); }
-        } else if (p.x >= fg.x0 && p.x <= fg.x1 && prevLit) P.fogStill = Math.max(0, P.fogStill - dt * 2);
+        } else P.fogStill = Math.max(0, P.fogStill - dt * 2);
         break;
     }
     // V3: Suddet rubs Sista bron out once the hooves have drawn it this far
@@ -276,8 +278,8 @@ export function stepPuzzles(G, events, dt) {
             galloped = true;
             if (++P.selfBeats >= 4) {
                 P.selfBeats = 0;
-                if (P.selfDrawn < 12) { P.selfDrawn++; G.emit('selfStroke', { n: P.selfDrawn }); }
-                if (P.selfDrawn >= 12) G.emit('selfDrawn', {});
+                if (P.selfDrawn < OUTLINE_PARTS) { P.selfDrawn++; G.emit('selfStroke', { n: P.selfDrawn }); }
+                if (P.selfDrawn >= OUTLINE_PARTS) G.emit('selfDrawn', {});
             }
         }
         const still = Math.abs(p.vx) < 20 && p.mode === 'ground';
@@ -318,8 +320,10 @@ export function contextAction(G) {
         }
         // R3: the ice block, pushed east into the sun
         if (sc.ice && !F.has('ice_melted') && !G.puz.melt && p.surface?.id === 'shade') {
-            const d = sc.ice, dx = iceX(G) - p.x;
-            if (dx >= d.push.min && dx <= d.push.max && p.facing > 0) return { id: 'push-ice', label: CONTEXT.push, run: () => pushIce(G) };
+            // As the horse catches up, keep the same push in reach. Otherwise
+            // a nearby companion can take the action button for a single step.
+            const d = sc.ice, dx = iceX(G) - (p.nudge?.x ?? p.x);
+            if (dx >= d.push.min && dx <= d.push.max && p.facing > 0) return { id: 'push-ice', label: CONTEXT.push, repeatPush: true, run: () => pushIce(G) };
             if (-dx >= d.push.min && -dx <= d.push.max && p.facing < 0) return { id: 'push-ice', label: CONTEXT.push, run: () => G.emit('iceWrong', {}) };
         }
         // the rocket's door: "Res" (section 8.6)
@@ -366,11 +370,57 @@ export function restorePuzzles(G, puz) {
     // the remarks along Den stora galoppen that were passed before the reload are not said again all at once
     const ride = G.scenes.vinter?.ride;
     G.puz.rideMarks = ride ? ride.marks.filter(m => G.puz.ride >= m.at).length : 0;
-    G.puz.belt = Array.isArray(puz.belt) ? puz.belt.filter(x => typeof x === 'string') : [];
+    // A duplicate or missing stone in an old save must not occupy a slot
+    // forever. Only a correct prefix can survive without the completion flag.
+    const order = G.scenes.stjarn.belt.order;
+    G.puz.belt = [];
+    for (let i = 0; i < order.length - 1 && puz.belt?.[i] === order[i]; i++) G.puz.belt.push(order[i]);
     G.puz.bridgeRubs = Number.isFinite(puz.bridgeRubs) ? puz.bridgeRubs : 0;
     // an interrupted fall or melt is finished on reload
     if (G.flags.has('box_pushed') && !G.flags.has('box_landed')) G.flags.add('box_landed');
     if (G.puz.ice !== null && G.puz.ice >= G.scenes.ring.ice.sunX && !G.flags.has('ice_melted')) G.flags.add('ice_melted');
-    if (G.flags.has('belt_lit')) G.puz.belt = [...G.scenes.stjarn.belt.order];
+    if (G.flags.has('belt_lit')) G.puz.belt = [...order];
     void cond; void heightOn;
+}
+
+// The gap needs a gallop. Once Kometen has given its light the whole
+// resting ledge is the run-up, including the spot used by the checkpoint.
+export function gapRunup(G) {
+    return G.sceneId === 'ring' && G.player.surface?.id === 'rest' &&
+        G.flags.has(lightFlag('l8')) && !G.flags.has('gap_drawn');
+}
+
+/** Read the same puzzle state as the drawing, even when the sound is off. */
+export function puzzleFeedback(G) {
+    const { sceneDef: sc, puz: P, flags: F, player: p, areas } = G;
+    if (F.has('ended')) return null;
+    if (sc.belt && areas.has('belt') && !F.has(sc.belt.flag) && P.belt.length) {
+        return { label: FEEDBACK.belt, stamp: 'star', value: P.belt.length, total: sc.belt.order.length };
+    }
+    if (sc.ice && !F.has('ice_melted') && areas.has('shade')) {
+        if (P.melt) return { label: FEEDBACK.melting, value: P.melt.t, total: sc.ice.melt };
+        if (G.context?.repeatPush || p.pushHold || P.ice !== null && Math.abs(iceX(G) - p.x) < 1.6 * HL) {
+            return { label: FEEDBACK.ice, value: iceX(G) - sc.ice.x0, total: sc.ice.sunX - sc.ice.x0 };
+        }
+    }
+    if (sc.comet && p.surface?.id === 'rest' && !F.has('comet_rest')) {
+        const c = sc.comet, t = G.time % c.period;
+        if (t >= c.rest) return { label: FEEDBACK.comet, phase: 'wait', value: c.period - t, total: c.period - c.rest };
+    }
+    if (sc.showers && (areas.has('gap') || gapRunup(G)) && !F.has('gap_drawn') && p.mode === 'ground') {
+        const s = sc.showers.find(s => s.id === 'gravelGap');
+        if (s && p.x <= s.x1) {
+            const t = (G.time + s.phase) % s.period;
+            return t < s.shower ? { label: FEEDBACK.shelter, phase: 'wait', value: s.shower - t, total: s.shower }
+                : { label: FEEDBACK.clear, phase: 'open', value: s.period - t, total: s.period - s.shower };
+        }
+    }
+    if (sc.fogGroups && P.fogStill > 0) {
+        const next = sc.fogGroups.find(fg => !F.has(fg.flag));
+        if (next) return { label: FEEDBACK.lantern, value: P.fogStill, total: next.seconds };
+    }
+    if (G.selfDrawing && !F.has('self_drawn') && P.selfDrawn > 0) {
+        return { label: FEEDBACK.outline, stamp: 'hoof', value: P.selfDrawn, total: OUTLINE_PARTS };
+    }
+    return null;
 }

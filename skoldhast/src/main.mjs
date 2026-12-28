@@ -629,7 +629,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
                 // frames: an older release must not cancel the new hide press.
                 const hideRelease = !blocked && !preserveHiddenAfterKlo && settings.holdToHide && !cont.hideHeld;
                 G.step({ x: cont.x, y: cont.y, hopHeld: cont.hopHeld, hop: first && !blocked && edges.hop,
-                    act: first && !blocked && edges.act, duck: first && !blocked && edges.duck,
+                    act: first && !blocked && edges.act, actHeld: !!cont.actHeld, duck: first && !blocked && edges.duck,
                     hide: hideEdge, hideRelease, tapHero: first && !blocked && (edges.tapHero || edges.neigh) });
                 first = false; acc -= STEP; steps++;
             }
@@ -663,13 +663,14 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
             G.guidance = story.guidance();
             const snap = snapshot(G.player, companion.suspended() ? 1 : acc / STEP, G.terrain, G.time);
             view.render(snap, dt);
-            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide, G.context?.repeatPush);
+            ui.root.classList.toggle('sk-farewell', G.sceneId === 'land' && G.flags.has('final_run'));
             // Without on-screen buttons, a small note by the horse names the key
             // for the action that is possible right now (and nothing otherwise).
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && !G.busy && !G.vista
                 && !ui.dialogueOpen() && !ui.panelOpen() && !companion.suspended() && !story.running();
             const hs = promptable ? heroScreen() : null;
-            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
+            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, repeatPush: G.context.repeatPush, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
             const free = !ui.dialogueOpen() && !ui.panelOpen() && !G.busy && !G.vista && !G.journey && !companion.suspended();
             guide.show(free);
             const detailedHelp = settings.help === 'guided' || companion.markerActive();

@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { WORDS } from '../../skoldhast/adventures/adventure-2/content/sv.mjs';
 import { serve, launch } from '../../scripts/skoldhast-shot.mjs';
 
 const args = process.argv.slice(2);
@@ -63,14 +64,15 @@ const watchSpeakers = p => dbg(p, () => {
             const key = `${who}: ${dlg.querySelector('.sk-dlg-text').textContent}`;
             const s = seen.get(key) || { who, frames: 0, shown: 0 };
             s.frames++;
-            if (document.querySelector('.sk-speaking.on, .sk-speaking-edge.on')) s.shown++;
+            const mark = document.querySelector('.sk-speaking.on, .sk-speaking-edge.on');
+            if (mark?.dataset.speaker === who) s.shown++;
             seen.set(key, s);
         }
         requestAnimationFrame(tick);
     };
     tick();
 });
-const unseenSpeakers = p => dbg(p, () => [...window.__a2Speakers].filter(([, s]) => s.shown === 0).map(([line]) => line));
+const unseenSpeakers = p => dbg(p, () => [...window.__a2Speakers].filter(([, s]) => s.shown === 0).map(([line, s]) => ({ line, frames: s.frames })));
 
 /** Answers dialogue and drawing prompts until done() is true. */
 async function playThrough(p, done, { maxSeconds = 240, onDraw = null, label = '', read = 380 } = {}) {
@@ -83,9 +85,15 @@ async function playThrough(p, done, { maxSeconds = 240, onDraw = null, label = '
             await p.waitForTimeout(1600);
             await p.click('.sk-draw.on .sk-draw-done', { timeout: 2000, force: true }).catch(() => {});
         } else if (await p.$('.sk-panel.on .sk-ending')) {
-            await p.click('.sk-panel.on .sk-ending .sk-pbtn.primary', { timeout: 2000, force: true }).catch(() => {});
+            // Once Äventyr 3 is available, the primary button closes this world.
+            // Stay in the forest to check its free-play objective and the saved ending.
+            await p.getByRole('button', { name: WORDS.endingExplore, exact: true }).click();
         } else if (await p.$('.sk-dialogue.on')) {
-            await p.waitForTimeout(read);
+            // Allow time for the camera and at least three rendered frames. On a
+            // software GPU the whole reading delay can pass between two frames.
+            await Promise.all([p.waitForTimeout(read), dbg(p, () => new Promise(resolve => {
+                requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            }))]);
             await p.click('.sk-dialogue.on .sk-dlg-next', { timeout: 1000, force: true }).catch(() => {});
         }
         await p.waitForTimeout(150);
@@ -159,6 +167,50 @@ await check('all four pages draw at phone portrait size (390×844)', async () =>
         assert.equal(r.scene, r.sceneG, 'the view shows the page the game is on');
         assert.ok(r.x > 0 && r.x < r.w && r.y > 0 && r.y < r.h, `the sköldhäst is on screen at ${scene} ${x}`);
         await shot(p, `a2-${scene}-${x}-390x844`);
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+});
+
+await check('lightning bridge follows the start window and the gallop from either bank', async () => {
+    const p = await page({ width: 390, height: 844 }, profile([...SEEN, 'lantern', 'storm_source', 'topp_reached',
+        'wind_passed', 'b:topp', 'b:windKlo', 'b:blixtbro'], 'topp'));
+    await p.click('.a2-title .sk-pbtn.primary');
+    await p.waitForFunction(() => window.__skoldhast2.debug.mode === 'play', null, { timeout: 30000 });
+    for (const dir of [1, -1]) {
+        const result = await dbg(p, async dir => {
+            const { STEP, C, stepPlayer, snapshot } = await import('/skoldhast/src/sim.mjs');
+            const api = window.__skoldhast2, { G, app, view } = api.debug;
+            api.pause();
+            G.flags.delete('t2_bridge');
+            G.flags.delete('flash');
+            const d = G.sceneDef.dashed.find(d => d.inkWhen === 'flash');
+            const [x, y] = dir === 1 ? d.pts[0] : d.pts.at(-1);
+            G.goto('topp', { x: x - dir * 4, y, facing: dir, mode: 'ground' });
+            view.setScene('topp');
+            const span = app.stage.getChildByLabel('lightning-span', true);
+            const state = () => {
+                view.render(1 / 30, snapshot(G.player, 1, G.terrain, G.time));
+                if (!span.visible) return 'dark';
+                if (span.getChildByLabel('fixed-deck').visible) return 'solid';
+                return span.getChildByLabel('live-dashes').visible ? 'lit' : 'missing';
+            };
+            const phases = [state()];
+            G.flags.add('flash');
+            phases.push(state());
+            G.player.vx = dir * C.gallop;
+            const step = () => stepPlayer(G.player, { x: dir, y: 0 }, G, STEP, []);
+            step();
+            G.flags.delete('flash');
+            for (let i = 0; i < 30; i++) step();
+            phases.push(G.player.mode, state());
+            const ink = span.children.at(-1).getLocalBounds();
+            const fromBank = Math.abs((dir === 1 ? ink.minX : ink.maxX) - x) < 20;
+            for (let i = 0; i < 180 && !G.flags.has(d.flag); i++) step();
+            phases.push(state());
+            return { phases, fromBank, crossed: G.flags.has(d.flag) };
+        }, dir);
+        assert.deepEqual(result, { phases: ['dark', 'lit', 'streck', 'lit', 'solid'], fromBank: true, crossed: true });
     }
     assert.deepEqual(p.errors, []);
     await p.close();
@@ -327,6 +379,7 @@ await check('Mira\'s moon and Alva\'s stars are seen in the sky on phones (844×
             return { moon: differs / inside, stars: starsSeen, of: stars.children.length, at: [Math.round(c.x), Math.round(c.y), r] };
         });
         assert.ok(seen.moon > 0.85, `${vp.width}×${vp.height}: the moon's disc is seen (${Math.round(seen.moon * 100)} % of it, at ${seen.at})`);
+        assert.equal(seen.of, 10, 'the ten lights the children will miss in the next adventure');
         assert.ok(seen.stars >= seen.of - 1, `${vp.width}×${vp.height}: Alva's stars are seen (${seen.stars} of ${seen.of})`);
         await shot(p, `a2-moon-sky-${vp.width}x${vp.height}`);
         await p.close();

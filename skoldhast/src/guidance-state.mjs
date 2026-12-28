@@ -2,6 +2,7 @@
 import { HL, nearestOnLine, p4MomentumProgress } from './sim.mjs';
 import { GOALS, HINTS, TIPS, GUIDANCE as W } from './content/sv.mjs';
 import { describeThread } from './story-thread.mjs';
+import { FISH } from './puzzles.mjs';
 import { p6Progress } from './kelp-puzzle.mjs';
 import { p3Progress } from './hill-puzzle.mjs';
 
@@ -103,13 +104,20 @@ export function describeGuidance(G, settings = {}) {
         hiding('pool', target, scene === 'land' && d < 2.2 * HL, { label: W.progress.calm, value: calm('pool') });
     } else if (objective === 'p2') {
         const rail = scenes.land.rail;
-        if (S.stone !== rail.target) step('stone', point('land', { x: rail.x0 + S.stone * rail.step - .75 * HL, y: rail.y }), 'act');
+        if (S.stone !== rail.target) {
+            const target = point('land', { x: rail.x0 + S.stone * rail.step - .75 * HL, y: rail.y });
+            const canPush = G.context?.id === 'knuffa' && p.facing > 0;
+            step('stone', target, canPush ? 'act' : 'move', canPush ? 'ready' : 'approach');
+            if (canPush || S.stone) progress(S.stone, rail.target, W.progress.stone);
+        }
         else { step('plank', at('land', 103.4, -.43)); control = 'gallop'; }
         if (hidden) emerge(W.afterMirror);
     } else if (objective === 'p1') {
         step('bridge', at('land', p.x > 80 * HL ? 82 : 80.1, -.66)); control = 'gallop';
-        const dl = scenes.land.dashed.find(d => d.flag === 'p1_inked');
-        if (S.inkT[dl.id] > 0) { cue.state = 'working'; progress(S.inkT[dl.id], 1, W.progress.ink); }
+        if (p.mode === 'streck' && p.streck?.d.flag === 'p1_inked') {
+            cue.state = 'working';
+            progress(p.streck.d._ink, 1, W.progress.ink);
+        }
     } else if (objective === 'p3' || objective === 'p3b') {
         const key = p3.phase === 'move-pin' ? p3.action === 'act' ? 'p3PinPush' : 'p3PinApproach'
             : p3.phase === 'seed-flight' ? 'p3Flight' : p3.phase === 'grow-roots' ? 'p3Roots'
@@ -133,18 +141,35 @@ export function describeGuidance(G, settings = {}) {
             if (p4.active) progress(p4.fraction, 1, W.progress.runupSpeed);
         }
     } else if (objective === 'p5') {
-        const lane = scenes.kelp.lanes.find(l => l.id === 'lane-vault'), target = point('kelp', { x: lane.pts[0][0], y: lane.pts[0][1] });
+        const lane = scenes.kelp.lanes.find(l => l.id === 'lane-vault');
+        const line = nearestOnLine(lane.pts, p.x, p.y);
+        const waiting = S.school.state === 'wait', following = S.school.state === 'follow';
+        const fish = point('kelp', waiting ? S.school : scenes.kelp.school.home);
+        const current = point('kelp', { x: lane.pts[0][0], y: lane.pts[0][1] });
         const inLane = scene === 'kelp' && p.inLane?.id === lane.id;
-        const onWay = scene === 'kelp' && nearestOnLine(lane.pts, p.x, p.y).d <= lane.width / 2;
-        const ready = inLane || (near(target, 1.8) && onWay);
-        if (hidden && inLane && S.school.state === 'follow') {
+        const onWay = scene === 'kelp' && line.d <= lane.width / 2;
+        if (hidden && inLane && following) {
             step('fishDrift', point('kelp', scenes.kelp.spots.vault), 'hide', 'working');
-            const line = nearestOnLine(lane.pts, p.x, p.y);
             progress(line.t, 1, W.progress.drifting);
-        } else if (hidden && (inLane || ready)) {
-            step('fishWait', target, 'hide', 'working'); progress(S.school.t, 1.2, W.progress.waiting);
-        } else if (hidden && S.school.state === 'follow') step('fishRecover', target, 'emerge', 'ready');
-        else hiding('fish', target, ready);
+        } else if (waiting) {
+            // Swimming scatters the fish. They now wait where the player left them.
+            const close = near(fish, FISH.reach / HL);
+            if (hidden && close) {
+                step('fishWait', fish, 'hide', 'working');
+                progress(S.school.t, FISH.rejoin, W.progress.waiting);
+            } else if (!close) step('fishFind', fish);
+            else if (onWay) step('fishRejoin', fish, 'hide', 'ready');
+            else {
+                // Pick the first place the current can carry us past the
+                // waiting school. Hiding off the current leaves us stranded.
+                const [x, y] = lane.pts.find(([x, y]) => Math.hypot(x - fish.x, y - fish.y) < FISH.reach) || lane.pts[0];
+                step('fishApproach', at('kelp', x / HL, y / HL));
+            }
+        } else if (hidden && following) step('fishRecover', current, 'emerge', 'ready');
+        else if (hidden && (inLane || onWay)) {
+            step('fishWait', current, 'hide', 'working');
+            progress(S.school.t, FISH.first, W.progress.waiting);
+        } else hiding('fish', current, near(current, 1.8) && onWay);
     } else if (objective === 'p6') {
         const key = p6.phase === 'free-kelp' ? p6.action === 'act' ? 'p6GrabKelp' : 'p6ApproachKelp'
             : p6.phase === 'pull-kelp' ? 'p6PullKelp'
@@ -182,7 +207,7 @@ export function describeGuidance(G, settings = {}) {
         const key = { runup: 'p8Runup', land: 'p8Land', jump: 'p8Jump', approach: 'p8Approach', hide: 'p8Hide', drift: 'p8Drift', draw: 'p8Draw', done: 'p8Draw' }[p8.phase];
         const action = ['hide', 'drift'].includes(p8.phase) ? 'hide' : ['draw', 'done'].includes(p8.phase) ? null : 'move';
         step(key, p8.target, action, p8.phase === 'drift' ? 'working' : ['draw', 'done'].includes(p8.phase) ? 'done' : 'ready');
-        if (['runup', 'land', 'jump'].includes(p8.phase)) { control = 'gallop'; progress(p8.landDone, p8.landTotal, W.progress.lines(p8.landDone)); }
+        if (['runup', 'land', 'jump'].includes(p8.phase)) { control = 'gallop'; progress(p8.phase === 'land' ? p8.fraction * p8.landTotal : p8.landDone, p8.landTotal, W.progress.lines(p8.landDone)); }
         else if (['hide', 'drift'].includes(p8.phase)) progress(p8.fraction, 1, W.progress.drifting);
     } else {
         const targets = {
@@ -214,6 +239,9 @@ export function describeGuidance(G, settings = {}) {
     if (control === 'emerge' && holdToHide) control = 'emergeHold';
     cue.controlText = touch && followFinger && control === 'move' ? W.controls.follow
         : touch && followFinger && control === 'gallop' ? W.controls.followGallop : wordsFor(W.controls[control], device, p.mode === 'swim');
+    // A reminder already at the start of the sentence needs no second
+    // line. Hold-to-hide still gets its distinct button instruction.
+    if (cue.controlText && cue.instruction?.startsWith(cue.controlText)) cue.controlText = '';
     if (cue.instruction) cue.hint = { q: cue.hint?.q || cue.goal, note: cue.instruction, sketch: [cue.instruction, cue.controlText].filter(Boolean).join(' ') };
     return cue;
 }
