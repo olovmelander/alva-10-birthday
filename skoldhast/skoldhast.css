@@ -30,6 +30,7 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-ui {
     position: absolute; inset: 0; pointer-events: none;
     --sk-ink: #3b3530; --sk-soft: #6b635a; --sk-warm: #f4ead2; --sk-page: #fdfaf3;
+    --sk-meter: repeating-linear-gradient(117deg, #296253, #296253 2px, #54917a 3px, #43806a 4px);
     --sk-hand: 'Patrick Hand', 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive;
     --sk-yellow: #f6dc5a; --sk-green: #4f8f3a; --sk-green-dark: #2f5e25; --sk-leaf: #9cc25a;
     --sk-orange: #e0782a; --sk-rust: #9c4318; --sk-sea: #3f86c6; --sk-navy: #2b4a78; --sk-sky: #8fbfe0;
@@ -168,17 +169,35 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-stick-knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; background-size: contain; background-repeat: no-repeat; }
 .sk-btns { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 184px; height: 184px; pointer-events: none; }
 .sk-btn { pointer-events: auto; position: absolute; width: 84px; height: 84px; border-radius: 50%; border: 0; cursor: pointer;
-    background: rgba(251, 248, 241, 0.9) center/contain no-repeat; box-shadow: 0 2px 0 rgba(59,53,48,0.18);
-    font-family: var(--sk-hand); font-size: calc(19px * var(--fz)); line-height: 1; padding: 6px; touch-action: none; }
-.sk-btn.sk-hop { right: 0; bottom: 0; width: 94px; height: 94px; font-size: calc(20px * var(--fz)); }
-.sk-btn.sk-act { right: 0; top: 0; }
-.sk-btn.sk-act[data-hold]::after { display: block; content: attr(data-hold); font-size: .78em; line-height: 1.1; color: #355a47; }
-.sk-btn.sk-act[data-hold].down { background-color: #e8f3d9; }
-.sk-btn.sk-hide { left: 0; bottom: 0; }
-.sk-btn:disabled { opacity: .42; cursor: default; }
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--sk-ring) center/104% 104% no-repeat, var(--sk-paper) center/192px, var(--wash);
+    background-blend-mode: multiply;
+    box-shadow: 0 2px 3px #241c1740, inset 0 0 0 5px #fffcf4ca;
+    font: 400 calc(19px * var(--fz))/1 var(--sk-hand); padding: 5px 6px 9px; touch-action: none; }
+.sk-btn > * { pointer-events: none; }
+.sk-btn .sk-ic { width: 31px; height: 31px; transform: rotate(-6deg); }
+.sk-glyph { background: none; }
+.sk-glyph svg { display: block; width: 100%; height: 100%; }
+.sk-btn .sk-ic-shell { width: 38px; height: 33px; margin-bottom: -2px; }
+.sk-btn.sk-hop { --wash: #dcedfc; right: 0; bottom: 0; width: 94px; height: 94px; font-size: calc(20px * var(--fz)); }
+.sk-hop .sk-ic { width: 38px; height: 36px; }
+.sk-btn.sk-act { --wash: #ffeaab; right: 0; top: 0; }
+.sk-btn.sk-hide { --wash: #e4f2d5; left: 0; bottom: 0; }
+.sk-btn.long { font-size: calc(17px * var(--fz)); }
+.sk-btn.long .sk-ic { width: 26px; height: 26px; }
+/* Let the longer Swedish labels use the paper right out to the rim. */
+.big-text .sk-btn { background-size: 108% 108%, 192px; }
+.big-text .sk-btn { font-size: 21px; }
+.big-text .sk-btn.long { font-size: 19px; }
+.big-text .sk-btn.long .sk-ic { width: 21px; height: 21px; }
+.big-text .sk-btn .sk-ic-shell { width: 34px; height: 28px; }
+.sk-btn.sk-act[data-hold] .sk-ic { width: 24px; height: 22px; }
+.sk-btn.sk-act[data-hold]::after { content: attr(data-hold); font-size: .78em; line-height: 1.06; color: #694522; }
+.sk-btn:disabled { --wash: #fbf8f1; opacity: .38; cursor: default; }
+.sk-hide[aria-pressed="true"] + .sk-act:disabled { visibility: hidden; }
 .sk-btn:focus-visible { outline: 3px solid #526c4b; outline-offset: 3px; }
-.sk-btn[aria-pressed="true"] { background-color: rgba(221, 236, 205, 0.95); }
-.sk-btn.down { transform: scale(0.93); }
+.sk-btn[aria-pressed="true"] { --wash: #b0da8d; box-shadow: 0 0 0 3px #3a683a, inset 0 0 0 5px #fffde0; }
+.sk-btn.down { transform: scale(0.93); box-shadow: inset 0 0 0 6px #ffffffbc, inset 0 0 20px #684a2c6e; }
 .sk-btn.pulse { animation: sk-pulse 0.9s ease-in-out 2; }
 
 @media (orientation: landscape) {
@@ -354,7 +373,25 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-key-reference .sk-key-list, .sk-key-reference .sk-pad-list { white-space: pre-line; font-size: calc(19px * var(--fz)); line-height: 1.55; }
 .sk-key-reference .sk-key-note { font-size: calc(17px * var(--fz)); line-height: 1.35; color: var(--sk-soft); }
 .sk-sheet-settings { width: min(460px, 100%); }
-.sk-sheet-pause { width: min(360px, 100%); }
+.sk-sheet-pause { width: min(380px, 100%); }
+.sk-pause-head { display: flex; align-items: center; gap: 12px; padding-right: 22px; margin-bottom: 10px; }
+.sk-pause-head h2, .sk-settings > h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.sk-pause-head .sk-ic, .sk-settings h2 .sk-ic { width: 1.08em; height: 1.08em; transform: rotate(-7deg); }
+.sk-pause-goal { font-size: calc(17px * var(--fz)); line-height: 1.05; color: var(--sk-navy); text-wrap: balance; }
+.sk-pause:not(.sk-ask) .sk-pbtn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 3px 8px; }
+.sk-pause .sk-pbtn .sk-ic { width: 28px; height: 28px; transform: rotate(-5deg); pointer-events: none; }
+.sk-pause .sk-pbtn.primary { font-size: calc(25px * var(--fz)); min-height: 60px; }
+.sk-pause .sk-pause-help { background-color: #fff3da; }
+.sk-pause .sk-pause-settings { background-color: #e6f3fb; }
+.sk-pause .sk-choose-adventure { background-color: #edf4da; }
+.sk-pause .sk-pbtn.quiet { color: #684128; }
+.sk-settings > h2 { margin-bottom: 10px; }
+.sk-settings .sk-row { flex-shrink: 0; }
+.sk-help > .sk-row-label { color: var(--sk-navy); font-size: 1.05em; }
+.sk-slider { gap: 6px; }
+.sk-volume { min-width: 2.2em; text-align: right; font-size: .9em; color: var(--sk-navy); }
+.sk-toggle:has(input:checked) .sk-row-label { color: #28512d; }
+.sk-toggle input:checked + .sk-mark { background-color: #d3ebaf; background-clip: content-box; border-radius: 45% 36% 43% 38%; }
 .sk-sheet-code, .sk-sheet-slots { width: min(400px, 100%); }
 
 /* Klo peeks over the pause card; the eraser waits by the question */
@@ -706,6 +743,42 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-title-btns { margin-left: 30px; width: min(300px, calc(100% - 34px)); }
 }
 
+/* A returning player can have six actions. Keep the two quiet links together on short pages. */
+@media (orientation: landscape) and (max-height: 420px), (orientation: portrait) and (max-height: 790px) {
+    .sk-title-btns { gap: 6px; }
+    .sk-title-btns .sk-pbtn { min-height: 46px; font-size: calc(20px * var(--fz)); padding: 2px 6px 3px; }
+    .sk-title-btns .sk-pbtn.big { min-height: 54px; font-size: calc(25px * var(--fz)); }
+    .sk-title-btns .sk-pbtn.quiet { min-height: 44px; font-size: calc(18px * var(--fz)); }
+}
+@media (orientation: portrait) and (max-height: 790px) {
+    .sk-title .sk-cover { min-height: 100%; padding: 9px 10px 12px; }
+    .sk-cover-paper { padding: 30px 12px 14px; gap: 6px; }
+    .sk-title-logo { max-height: 18vh; }
+    .sk-title-credit { font-size: calc(16px * var(--fz)); }
+    .sk-title-btns { margin-left: 0; width: min(320px, 100%); }
+    .sk-title-btns .sk-go { display: none; }
+    .sk-title-adventure { margin-top: 0; font-size: calc(19px * var(--fz)); }
+    .sk-cover-paper > .d-sun { width: 32px; height: 32px; }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+    .sk-cover::after, .sk-title-klo { display: none; }
+    .sk-cover-paper { padding-block: 21px 8px; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+    .sk-cover-paper { padding: 8px 16px; column-gap: 36px; }
+}
+@media (orientation: portrait) and (max-height: 680px), (orientation: landscape) and (max-height: 380px) {
+    .sk-title-btns:has(.quiet + .quiet) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .sk-title-btns:has(.quiet + .quiet) .sk-pbtn:not(.quiet) { grid-column: 1 / -1; }
+    .sk-title-btns:has(.quiet + .quiet) .sk-pbtn.quiet { line-height: 1.05; padding: 1px 0; }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+    .sk-title-btns .sk-pbtn { padding: 1px 3px; min-height: 44px; font-size: calc(18px * var(--fz)); }
+    .sk-title-btns .sk-pbtn.big { min-height: 50px; }
+    .sk-title-btns:has(.quiet + .quiet) .sk-choose-adventure:has(+ .sk-pbtn:not(.quiet)),
+    .sk-title-btns:has(.quiet + .quiet) .sk-choose-adventure + .sk-pbtn:not(.quiet) { grid-column: auto; }
+}
+
 /* --- drawing overlay ------------------------------------------------------------ */
 .sk-draw { position: absolute; inset: 0; display: none; pointer-events: auto; touch-action: none; cursor: crosshair; }
 .sk-draw.on { display: block; }
@@ -799,9 +872,17 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-card { padding: 16px 22px 18px; gap: 8px; --head: 54px; }
     .sk-card h2 { font-size: calc(28px * var(--fz)); margin-bottom: 6px; }
     .sk-card > .sk-pbtn, .sk-btn-row > .sk-pbtn { min-height: 48px; }
+    .sk-sheet-pause { width: min(548px, 100%); }
+    .sk-pause:not(.sk-ask) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .sk-pause .sk-pause-head, .sk-pause .primary, .sk-pause .sk-pause-settings + .quiet { grid-column: 1 / -1; }
+    .sk-pause .sk-pause-head { margin: 0 0 6px; }
+    .sk-pause .sk-pause-head h2 { min-height: 0; margin: 0; }
+    .sk-pause:not(.sk-ask) .sk-pbtn { font-size: calc(20px * var(--fz)); gap: 5px; }
+    .sk-pause:not(.sk-ask) .primary { min-height: 52px; font-size: calc(23px * var(--fz)); }
+    .sk-pause:not(.sk-ask) .quiet { font-size: calc(18px * var(--fz)); }
     .sk-sheet-settings { width: min(840px, 100%); }
-    /* Stäng sits under the right column, beside the sliders: up by the heading it crowded the card's ✕ */
-    .sk-settings { display: grid; grid-template: "h h" auto "a t" auto "a b" 1fr "k k" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 30px; }
+    /* Put the close action below the toggles when the sheet has room. */
+    .sk-settings { display: grid; padding-block: 12px; row-gap: 6px; grid-template: "h h" auto "a t" auto "a b" 1fr "k k" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 30px; }
     .sk-settings > h2 { grid-area: h; min-height: 40px; margin-bottom: 4px; padding-right: 40px; }
     .sk-settings > .sk-key-reference { grid-area: k; }
     .sk-settings > .sk-pbtn { grid-area: b; align-self: end; justify-self: end; min-width: 150px; }
@@ -840,6 +921,40 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-journal:not(.spread) .sk-j-dots { flex: none; }
     .sk-journal:not(.spread) .sk-close { width: 70px; min-width: 0; padding-left: 2px; padding-right: 2px; margin-top: auto; }
 }
+/* Touch phones have no keyboard reference. One help row above the two columns
+   lets all eleven controls fit, with the same 44px targets, on a short sheet. */
+@media (orientation: landscape) and (max-height: 420px) and (min-width: 550px) {
+    .sk-touch .sk-settings { --head: 51px; padding: 6px 18px 10px; grid-template:
+        "title done" auto "help help" auto "music t1" auto "sound t2" auto "voice t3" auto "t0 t4" auto / minmax(0, 1fr) minmax(0, 1fr);
+        grid-auto-flow: row dense; column-gap: 26px; row-gap: clamp(0px, calc((100dvh - 315px) / 8), 7px); }
+    .sk-touch .sk-settings > h2 { grid-area: title; min-height: 44px; margin: 0; padding: 0; }
+    .sk-touch .sk-settings > .sk-pbtn { grid-area: done; min-height: 44px; width: auto; min-width: 120px; padding: 1px 8px; margin-right: 32px; }
+    .sk-touch .sk-settings .sk-set-col { display: contents; }
+    .sk-touch .sk-settings .sk-help { grid-area: help; flex-direction: row; align-items: center; gap: 16px; }
+    .sk-touch .sk-settings .sk-help-opts { flex: auto; justify-content: space-between; gap: 4px; }
+    .sk-touch .sk-settings .sk-slider { grid-column: 1; }
+    .sk-touch .sk-settings .sk-toggle { grid-column: 2; }
+    .sk-touch .sk-settings .sk-toggle:first-child { grid-area: t0; }
+}
+@media (orientation: landscape) and (max-height: 420px) and (min-width: 550px) and (max-width: 725px) {
+    .sk-touch .sk-settings { padding-inline: 14px; column-gap: 18px; }
+    .sk-touch .sk-settings .sk-help > .sk-row-label { display: none; }
+    .sk-touch .sk-settings .sk-row, .sk-touch .sk-settings .sk-radio { gap: 3px; font-size: calc(17px * var(--fz)); line-height: 1.04; }
+    .sk-touch .sk-settings .sk-help-opts { flex-wrap: nowrap; }
+}
+@media (orientation: portrait) and (max-height: 790px) {
+    .sk-touch .sk-settings { --head: 45px; padding: 8px 13px 10px; gap: 6px; }
+    .sk-touch .sk-settings h2 { font-size: calc(26px * var(--fz)); margin-bottom: 0; }
+    .sk-touch .sk-settings .sk-row { min-height: 44px; font-size: calc(18px * var(--fz)); gap: 6px; }
+    .sk-touch .sk-settings .sk-help > .sk-row-label { display: none; }
+    .sk-touch .sk-settings .sk-help-opts { gap: 5px; }
+    .sk-touch .sk-settings .sk-radio { flex: 1; flex-direction: column; text-align: center; gap: 0;
+        font-size: calc(17px * var(--fz)); line-height: 1.04; text-wrap: balance; }
+    .sk-touch .sk-settings .sk-radio input { left: calc(50% - 22px); }
+    .sk-touch .sk-settings .sk-set-cols { gap: 0; }
+    .sk-touch .sk-settings > .sk-pbtn { min-height: 44px; padding: 1px 5px; font-size: calc(20px * var(--fz)); }
+}
+
 @media (min-width: 900px) and (min-height: 600px) {
     .sk-sheet-report { width: min(640px, 100%); }
     .sk-report { font-size: calc(21px * var(--fz)); padding: 30px 34px 28px 60px; }
@@ -896,19 +1011,25 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-goal::before { top: -9px; width: 56px; height: 17px; margin-left: -28px; background: var(--sk-tape) center / 100% 100% no-repeat; box-shadow: none; }
 .sk-goal.empty { display: none; }
 /* Pencil tallies share the tap target of the mission note and never intercept a press. */
-.sk-tally { width: 100%; display: flex; align-items: center; gap: .48em; color: #29544c;
-    font: 400 calc(15px * var(--fz, 1))/1.18 var(--sk-hand); padding-top: 2px; pointer-events: none; }
+.sk-tally { width: 100%; display: flex; align-items: center; gap: .4em; color: #234e44;
+    font: 400 calc(16px * var(--fz, 1))/1.15 var(--sk-hand); margin-top: 1px; padding-top: 3px; border-top: 1px dashed #9f7f405c; pointer-events: none; }
 .sk-tally[hidden] { display: none; }
 .sk-tally-ink { display: flex; min-width: 46px; flex: 1 1 80px; position: relative; }
-.sk-tally-ink:not(.marks) { height: 7px; background: #d3b87266; border-radius: 40% 4px 42% 3px; box-shadow: inset 0 0 0 1px #68532e66; }
+.sk-tally-ink:not(.marks) { height: 10px; background: #d3b87266; border-radius: 40% 4px 42% 3px; box-shadow: inset 0 0 0 1px #68532e66; }
 .sk-tally-stroke { display: block; width: 100%; transform-origin: left center; border-radius: 45% 3px 55% 3px;
-    background: repeating-linear-gradient(117deg, #296253, #296253 2px, #54917a 3px, #43806a 4px); }
+    background: var(--sk-meter); }
 .sk-tally-ink.marks { flex-basis: 110px; gap: 1px; }
 .sk-tally-mark { flex: 0 1 18px; min-width: 0; }
 .sk-tally-mark:nth-child(even) { transform: rotate(6deg); }
 .sk-tally-mark svg { width: 100%; display: block; color: #418769; }
 .sk-tally-mark .fill { clip-path: inset(var(--blank, 100%) 0 0); }
-.sk-tally-count { font-variant-numeric: tabular-nums; }
+.sk-tally-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sk-tally[data-phase] .sk-tally-count { min-width: 1.25em; text-align: right; }
+.sk-tally[data-phase] .sk-tally-label::before { content: ''; display: inline-block; vertical-align: -.32em; width: 1.35em; height: 1.35em;
+    background: var(--sk-icons) 50% 0 / 700% 400% no-repeat; margin-right: .25em; }
+.sk-tally[data-phase="wait"] { color: #84381c; }
+.sk-tally[data-phase="wait"] .sk-tally-stroke { background: repeating-linear-gradient(63deg, #a14621, #a14621 2px, #d98239 3px, #b85e28 4px); }
+.sk-tally[data-phase="open"] .sk-tally-label::before { background-position: 33.333% 33.333%; }
 .sk-tally-count.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sk-ending { align-items: center; text-align: center; gap: 12px; }
 /* an ending card has its picture above the heading (the hoofprint, the eggs, the stars): the index card's red line ran
@@ -1006,9 +1127,7 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-adventure-card .sk-adventure-number, .sk-adventure-card .sk-adventure-name { padding-right: 40px; }
     .sk-adventure-play { padding-left: 6px; padding-right: 6px; font-size: calc(19px * var(--fz)); }
 }
-.sk-goal-label { flex: none; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #9c4318; }
-.sk-goal-label { font-size: 13px; letter-spacing: 0.03em; text-transform: none; }
-.big-text .sk-goal-label { font-size: 15px; }
+.sk-goal-label { flex: none; max-width: 100%; font-size: calc(15px * var(--fz)); letter-spacing: .015em; color: #913915; }
 .sk-goal.new { animation: sk-goal-in 0.7s cubic-bezier(0.2, 1.3, 0.4, 1); }
 @keyframes sk-goal-in { 0% { transform: translateY(-30px) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-0.8deg); } }
 
@@ -1193,12 +1312,12 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-context-control { display: none; }
 }
 .sk-context-guide[data-action="hide"], .sk-context-guide[data-action="emerge"] { border-left: 4px solid #758960; }
-.sk-context-progress { display: flex; align-items: center; gap: 9px; margin-top: 6px; font-size: 14px; }
+.sk-context-progress { display: flex; align-items: center; gap: 9px; margin-top: 5px; font-size: calc(16px * var(--fz)); color: #234e44; }
 .sk-context-progress-label { flex: 1; }
-.sk-context-meter { flex: none; width: 76px; height: 7px; border: 0; border-radius: 6px; overflow: hidden; background: #ded8bf; color: #758960; appearance: none; }
+.sk-context-meter { flex: none; width: 76px; height: 10px; border: 0; border-radius: 6px; overflow: hidden; background: #ded8bf; color: #758960; appearance: none; }
 .sk-context-meter::-webkit-progress-bar { background: #ded8bf; }
-.sk-context-meter::-webkit-progress-value { background: #758960; }
-.sk-context-meter::-moz-progress-bar { background: #758960; }
+.sk-context-meter::-webkit-progress-value { background: var(--sk-meter); }
+.sk-context-meter::-moz-progress-bar { background: var(--sk-meter); }
 .sk-context-guide[hidden], .sk-context-guide [hidden] { display: none !important; }
 .sk-guide:has(.sk-tip.on) .sk-context-guide { visibility: hidden; }
 .big-text .sk-context-guide { font-size: 20px; }

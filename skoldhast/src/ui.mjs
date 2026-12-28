@@ -11,7 +11,7 @@
  * The UI never changes the game directly; it returns promises and calls the
  * handlers main.mjs gives it.
  */
-import { UI, ADVENTURE_UI, NAMES, JOURNAL, HINTS, HER_TEXT, WORD_CODES, FAMILY, MENU, MAP, DRAWING, THREAD, KLO_COMPANION } from './content/sv.mjs';
+import { UI, CONTEXT_LABELS, ADVENTURE_UI, NAMES, JOURNAL, HINTS, HER_TEXT, WORD_CODES, FAMILY, MENU, MAP, DRAWING, THREAD, KLO_COMPANION } from './content/sv.mjs';
 import { describeThread } from './story-thread.mjs';
 
 import { createMapBook, createMapThumb } from './mapbook.mjs';
@@ -35,6 +35,66 @@ const icon = (name, cls = '') => {
     return i;
 };
 
+// Small spot illustrations use the journal's own drawings where possible.
+// The remaining silhouettes need to read at thumb size, even without colour.
+const stairs = `<path d="M4 28h9v-7h9v-8h11v18H5Z" fill="#e1ae6d"/>
+    <path d="M6 17 20 4M8 5l12-1v10" stroke="#286585" stroke-width="3"/>`;
+const glyphs = {
+    climb: stairs,
+    descend: `<path d="M34 28h-9v-7h-9v-8H5v18h29Z" fill="#e1ae6d"/>
+        <path d="m18 4 14 13M21 16l11 1V6" stroke="#286585" stroke-width="3"/>`,
+    pull: `<path d="M32 6C18 8 20 17 12 16Q3 14 5 23c2 8 12 6 13-1s-1-8 13-12" fill="none" stroke-width="6"/>
+        <path d="M32 6C18 8 20 17 12 16Q3 14 5 23c2 8 12 6 13-1s-1-8 13-12" stroke="#e3ac56" stroke-width="3"/>
+        <path d="m6 11-2-3m7 1-1-5m13 19 5 3" stroke="#9e6124"/>`,
+    dig: `<path d="m12 21 14-14 3 2-13 15Z" fill="#cd8246"/>
+        <path d="M22 6q6-9 13 1l-5 6Z" fill="#d38844"/>
+        <path d="M13 14Q3 20 4 31q9 2 17-8Z" fill="#8fbfe0"/><path d="M8 27l8-8M24 6l6 4" stroke="#fdfcf0"/>`,
+    coin: `<ellipse cx="18" cy="18" rx="13" ry="14" fill="#eba23e"/>
+        <ellipse cx="20" cy="17" rx="12" ry="14" fill="#ffda59"/>
+        <path d="M23 7q-9-2-11 8" stroke="#fff9cd" stroke-width="3"/>
+        <path d="m21 10 2 5 5 1-4 4 1 5-5-3-5 2 1-5-3-4 5-1Z" fill="#ed9842" stroke="#ac6125" stroke-width="1.3"/>`,
+    rocket: `<path d="m11 18-7 3 9-11 7 1 7 7-1 7-10 7 1-8" fill="#e78144"/>
+        <path d="M10 19Q20 2 34 3q-2 15-17 22Z" fill="#fffcf4"/>
+        <circle cx="23" cy="13" r="4" fill="#75b9de"/>
+        <path d="M7 25 3 30m9-3-4 6" stroke="#d56d23" stroke-width="3"/>`,
+    leap: `<path d="M4 20 18 4l16 13-9 1 1 12-13 1-1-12Z" fill="#6ba6da"/>
+        <path d="m8 17 10-10 5 4M15 22l1 6" stroke="#edf9ff" stroke-width="2.3"/>
+        <path d="M7 25 6 30m24-8 2 5M3 11l3 2m25-6-2 3" stroke="#3572a8"/>
+        <path d="m18 27 4-5m-2 7 4-5M9 16l9-12 15 13" opacity=".5" stroke-width="1"/>`,
+    talk: `<path d="M12 25C0 22 1 8 13 5 27 1 36 8 34 17q-2 10-15 9l-10 6Z" fill="#fffdf3"/>
+        <path d="M8 19q4 5 12 4 9 0 11-6" stroke="#edb85a" stroke-width="2.7"/>
+        <g fill="#413830" stroke="none"><circle cx="12" cy="15" r="2.2"/><circle cx="19" cy="14" r="2.1"/><circle cx="26" cy="14" r="2.3"/></g>`,
+    push: `<path d="M14 30q-5-3-7-10c-1-5 2-6 4-3l3 3-2-12c0-4 4-4 5 0l1 7-1-10c0-4 5-4 5 0l1 10V7c1-3 5-3 5 1v9l2-6c2-2 5 0 4 3l-2 10-5 6Z" fill="#ffbf78"/>
+        <path d="m15 26 9 1m-6-4 10 2M8 9 4 6m3 7-5-1m2 12-2 2" stroke="#bd5d2f" stroke-width="1.7"/>`,
+    adjust: `<path d="m5 9 28-1M4 18l29-1M5 26l27 1"/>
+        <circle cx="14" cy="9" r="4" fill="#86bbdb"/><circle cx="25" cy="17" r="4" fill="#f3a96f"/><circle cx="11" cy="26" r="4" fill="#9fc875"/>`,
+    ticket: `<path d="M3 12 30 4l2 7q-6 2 1 6l2 6-26 8-2-7q5-4-2-6Z" fill="#f3d996"/>
+        <path d="m23 8 5 16" stroke-dasharray="2 3"/><path d="m11 15 8-2m-7 7 6-2" stroke="#97512a"/>`
+};
+function glyph(name) {
+    if (!Object.hasOwn(glyphs, name)) return icon(name);
+    const node = el('span', 'sk-ic sk-glyph');
+    node.setAttribute('aria-hidden', 'true');
+    node.innerHTML = `<svg viewBox="0 0 38 35" fill="none" stroke="#403932" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">${glyphs[name].replace(/>\s+</g, '><')}</svg>`;
+    return node;
+}
+
+const actionArt = [
+    [CONTEXT_LABELS.talk, 'talk'], [CONTEXT_LABELS.push, 'push'], [CONTEXT_LABELS.read, 'note'],
+    [CONTEXT_LABELS.color, 'pencil'], [CONTEXT_LABELS.kelpPull, 'kelp'], [CONTEXT_LABELS.kelpRelease, 'kelp'],
+    [CONTEXT_LABELS.dropIn, 'wave'], [CONTEXT_LABELS.swimIn, 'wave'], [CONTEXT_LABELS.shake, 'wave'],
+    [CONTEXT_LABELS.pull, 'pull'], [CONTEXT_LABELS.taste, 'kelp'],
+    [CONTEXT_LABELS.up, 'climb'], [CONTEXT_LABELS.down, 'descend']
+];
+
+// Changing a nearby action must keep the actual button (and pointer capture).
+function controlFace(button, name, label) {
+    if (button.dataset.art === name && button.lastChild?.textContent === label) return;
+    button.dataset.art = name;
+    button.classList.toggle('long', label.length > 7);
+    button.replaceChildren(glyph(name), el('span', 'sk-action-label', label));
+}
+
 /** A doodle in the margin (the third row of ui-icons.webp), placed by its class in skoldhast.css. */
 const doodle = (name, cls) => icon(name, 'sk-doodle ' + cls);
 
@@ -45,7 +105,8 @@ const TAB_ICONS = ['shell', 'pencil', 'bulb', 'watch', 'lens', 'report', 'note']
 const MIRA_PENCIL = '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M8 40 L44 8 L52 14 L16 46 Z" fill="#a98ad0" stroke="#5e4a7d" stroke-width="2"/>'
     + '<path d="M8 40 L4 47 L16 46 Z" fill="#f3e3c4" stroke="#5e4a7d" stroke-width="1.5"/><path d="M4 47 L7 43" stroke="#3b3530" stroke-width="2"/></svg>';
 
-export function createUI(host, { assetBase, handlers, voice = null }) {
+export function createUI(host, { assetBase, handlers, voice = null, actionIcons = [] }) {
+    const controlArt = new Map([...actionArt, ...actionIcons]);
     const root = el('div', 'sk-ui');
     host.appendChild(root);
     wantFont();
@@ -174,7 +235,9 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
     hideBtn.setAttribute('aria-keyshortcuts', 'G ArrowDown S');
     hideBtn.title = UI.hideHelp;
     hideBtn.setAttribute('aria-pressed', 'false');
-    for (const b of [hopBtn, actBtn, hideBtn]) b.style.backgroundImage = `url("${img('ui-btn')}")`;
+    controlFace(hopBtn, 'leap', UI.hop);
+    controlFace(actBtn, 'star', UI.interact);
+    controlFace(hideBtn, 'shell', UI.hide);
     btnWrap.append(hideBtn, actBtn, hopBtn);
     controls.append(stickZone, btnWrap);
     root.appendChild(controls);
@@ -744,22 +807,34 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
         openPanel((c, sheet) => {
             c.classList.add('sk-pause');
             sheet.append(tape('sk-tape-top'), art('npcs', 'klo-peek', 'sk-peek'));
-            c.append(el('h2', '', UI.pause));
-            c.append(btn(UI.resume, closePanel, 'primary'));
-            c.append(btn(UI.stuck, () => {
+            const head = el('div', 'sk-pause-head');
+            const title = el('h2', '', UI.pause);
+            title.prepend(icon(root.classList.contains('a3') ? 'star' : root.classList.contains('a2') ? 'kelp' : 'shell'));
+            head.append(title);
+            const mission = root.querySelector('.sk-goal:not(.empty) .sk-goal-label')?.textContent;
+            if (mission && mission !== UI.goalLabel) head.append(el('span', 'sk-pause-goal', mission));
+            c.append(head);
+            const option = (image, label, action, cls) => {
+                const b = btn(label, action, cls);
+                b.prepend(glyph(image));
+                c.append(b);
+            };
+            option('arrow', UI.resume, closePanel, 'primary');
+            option('bulb', UI.stuck, () => {
                 c.innerHTML = '';
                 c.classList.add('sk-ask');
+                panel.setAttribute('aria-label', UI.stuck);
                 c.append(el('h2', '', UI.stuck));
                 c.append(el('p', 'sk-ask-q', UI.stuckQ));
                 c.append(btn(UI.stuckYes, () => { closePanel(); handlers.stuck(); }, 'primary'), btn(UI.stuckNo, closePanel));
                 c.querySelector('button')?.focus({ preventScroll: true });
-            }));
+            }, 'sk-pause-help');
             // straight on to the settings: the game stays paused until they close (they resume it)
-            c.append(btn(UI.settings, () => { panelClose = null; settings(); }));
-            if (handlers.chooseAdventure) c.append(btn(ADVENTURE_UI.choose, () => {
+            option('adjust', UI.settings, () => { panelClose = null; settings(); }, 'sk-pause-settings');
+            if (handlers.chooseAdventure) option('note', ADVENTURE_UI.choose, () => {
                 panelClose = null; closePanel(); handlers.chooseAdventure();
-            }, 'sk-choose-adventure'));
-            c.append(btn(UI.back, () => { closePanel(); handlers.quit(); }, 'quiet'));
+            }, 'sk-choose-adventure');
+            option('ticket', UI.back, () => { closePanel(); handlers.quit(); }, 'quiet');
         }, { onClose: handlers.resume, kind: 'pause' });
     }
 
@@ -768,7 +843,9 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
         openPanel((c, sheet) => {
             c.classList.add('sk-settings');
             sheet.append(tape('sk-tape-top'));
-            c.append(el('h2', '', UI.settings));
+            const title = el('h2', '', UI.settings);
+            title.prepend(glyph('adjust'));
+            c.append(title);
             const colA = el('div', 'sk-set-col'), colB = el('div', 'sk-set-col');
             const row = (label, input, col, cls = '') => {
                 const r = el('label', 'sk-row' + (cls ? ' ' + cls : ''));
@@ -804,10 +881,16 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
             tog('lessMotion', UI.lessMotion);
             const vol = (key, label) => {
                 const r = el('input'); r.type = 'range'; r.min = '0'; r.max = '1'; r.step = '0.05'; r.value = String(s[key]);
-                const fill = () => r.style.setProperty('--v', r.value);
+                const value = el('span', 'sk-volume');
+                value.setAttribute('aria-hidden', 'true');
+                const fill = () => {
+                    r.style.setProperty('--v', r.value);
+                    value.textContent = Math.round(r.value * 100) + '%';
+                    r.setAttribute('aria-valuetext', value.textContent);
+                };
                 fill();
                 r.addEventListener('input', () => { fill(); handlers.setSetting(key, Number(r.value)); });
-                row(label, r, colA, 'sk-slider');
+                row(label, r, colA, 'sk-slider').append(value);
             };
             vol('music', UI.music); vol('sfx', UI.sound); vol('voice', UI.voices);
             const cols = el('div', 'sk-set-cols');
@@ -1030,21 +1113,24 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
             pencilCount.setAttribute('aria-label', pencilCount.title);
         },
         setContext(label, hidden, holdToHide = false, repeatPush = false) {
-            const l = label || UI.interact;
-            if (actBtn.textContent !== l) actBtn.textContent = l;
+            controlFace(actBtn, controlArt.get(label) || 'star', label || UI.interact);
             const showHold = !!(repeatPush && label && !hidden);
             if (showHold !== actBtn.hasAttribute('data-hold')) {
                 if (showHold) actBtn.dataset.hold = UI.pushHold;
                 else delete actBtn.dataset.hold;
                 actBtn.title = showHold ? UI.pushHelp : UI.interactHelp;
             }
-            actBtn.disabled = !label || hidden;
-            const hopLabel = hidden ? UI.show : UI.hop;
-            if (hopBtn.textContent !== hopLabel) hopBtn.textContent = hopLabel;
-            const hl = hidden && !holdToHide ? UI.show : UI.hide;
-            if (hideBtn.textContent !== hl) hideBtn.textContent = hl;
-            hideBtn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
-            hideBtn.title = holdToHide ? UI.hideHoldHelp : UI.hideHelp;
+            const disabled = !label || !!hidden;
+            if (actBtn.disabled !== disabled) actBtn.disabled = disabled;
+            controlFace(hopBtn, hidden ? 'sun' : 'leap', hidden ? UI.show : UI.hop);
+            controlFace(hideBtn, 'shell', hidden ? UI.hidden : UI.hide);
+            const help = holdToHide ? UI.hideHoldHelp : UI.hideHelp;
+            if (hideBtn.title !== help || hideBtn.getAttribute('aria-pressed') !== String(!!hidden)) {
+                hideBtn.title = help;
+                hideBtn.setAttribute('aria-pressed', String(!!hidden));
+                if (hidden) hideBtn.setAttribute('aria-label', UI.hidden + '. ' + (holdToHide ? UI.release : UI.show));
+                else hideBtn.removeAttribute('aria-label');
+            }
         },
         /** { key, label, at: { x, y } } shows the note above that screen point; null hides it. */
         keyPrompt(prompt) {

@@ -468,8 +468,8 @@ export function puzzleFeedback(G) {
     }
     if (sc.lightning && areas.has('t-chasm') && !F.has('moon') && !F.has('t2_bridge') && p.mode === 'ground') {
         const L = sc.lightning, t = (G.time + L.phase) % L.period;
-        return t < L.on ? { label: FEEDBACK.lightning, value: L.on - t, total: L.on }
-            : { label: FEEDBACK.sky, value: t - L.on, total: L.period - L.on };
+        return t < L.on ? { label: FEEDBACK.lightning, phase: 'open', value: L.on - t, total: L.on }
+            : { label: FEEDBACK.sky, phase: 'wait', value: L.period - t, total: L.period - L.on };
     }
     const b = sc.ball || sc.glitterBall;
     if (b && (G.context?.repeatPush || p.pushHold)) {

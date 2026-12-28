@@ -218,6 +218,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     const ui = createNotebookUI(host, {
         voice,
         assetBase,
+        actionIcons: [[SV.CONTEXT.travel, 'rocket']],
         handlers: {
             ...handlers,
             speakerName,

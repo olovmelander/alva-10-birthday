@@ -72,6 +72,15 @@
 .a3-title-nova svg { display: block; width: 100%; height: auto; }
 @media (max-height: 460px) { .a3-title-nova { display: none; } .a3-logo-word { font-size: 48px; } .a3-sub { font-size: 22px; } }
 @media (orientation: landscape) and (min-height: 461px) { .a3-title-nova { width: 110px; } }
+@media (max-width: 700px), (max-height: 420px) {
+    .a3-sub { font-size: calc(22px * var(--fz)); line-height: 1.07; padding: 4px 8px 6px; text-wrap: balance; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+    .a3-title .sk-cover-paper { padding-top: 8px; }
+    .a3-sub { margin-bottom: 3px; }
+    .a3-title .sk-title-adventure { margin-right: 45px; }
+    .a3-title-nova { position: absolute; width: 42px; left: calc(50% + 32px); bottom: 4px; }
+}
 
 /* --- the research notebook: Forskningsdagbok · De försvunna stjärnorna --------------------------------- */
 .a3-book .a3-here { margin-top: 2px; }

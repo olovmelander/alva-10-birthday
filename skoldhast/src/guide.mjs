@@ -44,12 +44,15 @@ function createFeedback(goal) {
     let kind = '', last = -1;
     return function feedback(task) {
         if (!task || !task.total) { if (!row.hidden) row.hidden = true; return; }
-        const { stamp, total, value } = task;
+        const { stamp, total, value, phase } = task;
         if (row.hidden) row.hidden = false;
         if (label.textContent !== task.label) label.textContent = task.label;
-        const key = stamp ? stamp + total : 'line';
+        const key = stamp ? stamp + total : phase || 'line';
         if (kind !== key) {
             kind = key; last = -1;
+            // Phase clocks always drain. Untimed actions fill as the player makes progress.
+            if (phase) row.dataset.phase = phase;
+            else delete row.dataset.phase;
             ink.classList.toggle('marks', !!stamp);
             ink.replaceChildren();
             if (stamp) {
@@ -60,9 +63,13 @@ function createFeedback(goal) {
                     ink.appendChild(mark);
                 }
             } else ink.appendChild(el('span', 'sk-tally-stroke'));
-            count.classList.toggle('sr-only', !stamp);
+            count.classList.toggle('sr-only', !stamp && !phase);
         }
         const v = clamp(value, 0, total), level = stamp ? v : Math.round(100 * v / total);
+        if (phase) {
+            const seconds = Math.ceil(v) + ' s';
+            if (count.textContent !== seconds) count.textContent = seconds;
+        }
         if (level === last) return;
         last = level;
         if (stamp) {
@@ -72,7 +79,7 @@ function createFeedback(goal) {
             count.textContent = Math.floor(v) + '/' + total;
         } else {
             ink.firstChild.style.transform = 'scaleX(' + level / 100 + ')';
-            count.textContent = level + '%';
+            if (!phase) count.textContent = level + '%';
         }
     };
 }

@@ -1,3 +1,18 @@
+## Reading the controls and the weather
+
+[Phone portrait](../docs/skoldhast/shots/interface/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/interface/844x390.webp) · [Desktop](../docs/skoldhast/shots/interface/1440x900.webp)
+
+The left column shows the previous build. The right shows the same drum, ice and pause states after this pass.
+
+- **Touch.** The three adventures share the notebook’s coloured controls. Each action keeps its Swedish verb and has a picture. The pressed shell says “Gömd”, the main button says “Kom fram” and the unused action disappears while hiding. Toggle, hold, keyboard and gamepad bindings are unchanged.
+- **Puzzle timing.** An amber watch counts down to the next flash, the end of a gravel shower or the comet’s arrival. An arrow and a green line show the time left in the opening. The clocks use the level’s actual phase and round seconds up. Progress on the ice, in the current and by the lantern fills toward completion. No difficulty, save, voice or story changes.
+- **Menus.** A named mission appears on the pause sheet. Short landscape screens put both pairs of secondary actions below resume. The settings sheet shows volume percentages and checked options. The three covers fit a returning player’s actions with larger text.
+- **Checks.** All 548 tests passed. Run `node tests/browser/skoldhast-hud.mjs` to check the covers, action labels, two hiding modes, clocks, pause and settings at 320×568, 568×320, 390×844, 844×390 and 1440×900. The controls, puzzles and touch browser checks passed as well. Run the touch check on its own when using software WebGL. A simultaneous capture delayed the first stick movement past the test’s wall-clock sample.
+- **Next.** Check thumb reach and text contrast in sunlight on a real phone. Watch a first-time player at Blixtbron to see whether the watch and arrow make the run-up clear. The screenshots use simulated viewport sizes.
+- **Frågor till Pappa.** No decision needed.
+
+---
+
 ## Reopening at Klo’s lantern
 
 - **Done.** Entering the fog could trigger the checkpoint while the horse was still drawing the line underneath it. Reopening dropped the horse back at the edge of the page. The first checkpoint now waits until the fourth line lands. Returning on foot still sets it.

@@ -405,14 +405,14 @@ export function puzzleFeedback(G) {
     }
     if (sc.comet && p.surface?.id === 'rest' && !F.has('comet_rest')) {
         const c = sc.comet, t = G.time % c.period;
-        if (t >= c.rest) return { label: FEEDBACK.comet, value: t - c.rest, total: c.period - c.rest };
+        if (t >= c.rest) return { label: FEEDBACK.comet, phase: 'wait', value: c.period - t, total: c.period - c.rest };
     }
     if (sc.showers && (areas.has('gap') || gapRunup(G)) && !F.has('gap_drawn') && p.mode === 'ground') {
         const s = sc.showers.find(s => s.id === 'gravelGap');
         if (s && p.x <= s.x1) {
             const t = (G.time + s.phase) % s.period;
-            return t < s.shower ? { label: FEEDBACK.shelter, value: s.shower - t, total: s.shower }
-                : { label: FEEDBACK.clear, value: s.period - t, total: s.period - s.shower };
+            return t < s.shower ? { label: FEEDBACK.shelter, phase: 'wait', value: s.shower - t, total: s.shower }
+                : { label: FEEDBACK.clear, phase: 'open', value: s.period - t, total: s.period - s.shower };
         }
     }
     if (sc.fogGroups && P.fogStill > 0) {

@@ -189,7 +189,10 @@ test('both weather crossings show the real window from the start of the run-up',
     G.time = 4;
     assert.equal(story.activePuzzle(), 'r4');
     const comet = G.sceneDef.comet;
-    assert.equal(spaceFeedback(G).total, comet.period - comet.rest);
+    const approach = spaceFeedback(G);
+    assert.equal(approach.phase, 'wait');
+    assert.equal(approach.total, comet.period - comet.rest);
+    assert.equal(approach.value, comet.period - G.time % comet.period);
     G.flags.add('comet_rest'); G.flags.add('light_l8');
     assert.equal(story.activePuzzle(), 'r5');
     const s = G.sceneDef.showers.find(s => s.id === 'gravelGap');
@@ -198,6 +201,8 @@ test('both weather crossings show the real window from the start of the run-up',
     assert.ok(Math.abs(rain.value - s.shower + 0.1) < 1e-6);
     G.time += s.shower;
     const clear = spaceFeedback(G);
+    assert.equal(rain.phase, 'wait');
+    assert.equal(clear.phase, 'open');
     assert.notEqual(clear.label, rain.label);
     assert.equal(clear.total, s.period - s.shower);
     G.flags.add('gap_drawn');
@@ -208,9 +213,15 @@ test('both weather crossings show the real window from the start of the run-up',
     B.areas.add('t-chasm');
     const l = B.sceneDef.lightning;
     B.time = l.period - l.phase;
+    assert.equal(forestFeedback(B).phase, 'open');
     assert.equal(forestFeedback(B).total, l.on);
     B.time += l.on + 0.1;
-    assert.equal(forestFeedback(B).total, l.period - l.on);
+    const wait = forestFeedback(B);
+    assert.equal(wait.phase, 'wait');
+    assert.equal(wait.total, l.period - l.on);
+    assert.ok(Math.abs(wait.value - wait.total + 0.1) < 1e-6);
+    B.time += 0.2;
+    assert.ok(forestFeedback(B).value < wait.value);
     B.flags.add('t2_bridge');
     assert.equal(forestFeedback(B), null);
 });

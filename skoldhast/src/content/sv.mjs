@@ -62,7 +62,7 @@ export const UI = {
     stuck: 'Jag har fastnat', stuckQ: 'Vill du gå tillbaka till en trygg plats?', stuckYes: 'Ja', stuckNo: 'Nej, jag fortsätter',
     hint: 'Visa en ledtråd', hintMore: 'En ledtråd till', close: 'Stäng', next: 'Nästa sida', prev: 'Förra sidan',
     tapToGo: 'Tryck för att fortsätta', rotate: 'Rotera telefonen för bästa upplevelse',
-    hop: 'Hoppa', hide: 'Göm dig', show: 'Kom fram',
+    hop: 'Hoppa', hide: 'Göm dig', show: 'Kom fram', hidden: 'Gömd', release: 'Släpp för att komma fram',
     interact: 'Använd', spaceKey: 'Mellanslag',
     jumpHelp: 'Mellanslag eller ↑ / W: hoppa. Är du gömd kommer du fram först; tryck igen för att hoppa.',
     hideHelp: 'På land: ↓ eller S gömmer dig. G gömmer dig överallt, även i vattnet. Mellanslag eller ↑ tar fram dig. G och skal-knappen växlar mellan gömd och framme.',

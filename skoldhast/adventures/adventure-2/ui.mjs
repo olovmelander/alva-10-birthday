@@ -8,7 +8,7 @@
  */
 import { createUI as createNotebookUI } from '../../src/ui.mjs';
 import { createGuide } from '../../src/guide.mjs';
-import { WORDS, NAMES, NOTEBOOK, TABLE } from './content/sv.mjs';
+import { WORDS, NAMES, NOTEBOOK, TABLE, CONTEXT } from './content/sv.mjs';
 import { ADVENTURE_UI, UI as BOOK } from '../../src/content/sv.mjs';
 
 const el = (tag, cls, text) => {
@@ -49,6 +49,7 @@ export function createA2UI(host, { assetBase, handlers, voice = null }) {
     const ui = createNotebookUI(host, {
         voice,
         assetBase,
+        actionIcons: [[CONTEXT.dig, 'dig'], [CONTEXT.give, 'coin'], [CONTEXT.pull, 'kelp']],
         handlers: {
             ...handlers,
             portrait: (who) => {
