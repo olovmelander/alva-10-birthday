@@ -149,11 +149,15 @@ function kupaSvg(lit, { big = false, hud = false } = {}) {
 // the constellation Sköldhästen as the sky and the tracing draw it (content/world.mjs), in this 120 × 70 box
 const CONSTELLATION = starPositions({ x: 6, y: 6, w: 108, h: 58 }).map(([x, y]) => [Math.round(x), Math.round(y)]);
 /** One to ten, and from the chest (ten) up to the neck (two): the body closed, as the sky draws it. */
-function constellationPath() { return CONSTELLATION.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ') + ` L${CONSTELLATION[NECK][0]} ${CONSTELLATION[NECK][1]}`; }
-function constellationSvg({ numbers = false, w = 120, h = 70 } = {}) {
-    const line = constellationPath();
+function constellationPath(joined = CONSTELLATION.length) {
+    const points = CONSTELLATION.slice(0, joined);
+    const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+    return points.length === CONSTELLATION.length ? line + ` L${CONSTELLATION[NECK][0]} ${CONSTELLATION[NECK][1]}` : line;
+}
+function constellationSvg({ numbers = false, gold = true, joined, w = 120, h = 70 } = {}) {
+    const line = constellationPath(joined);
     return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${line}" fill="none" stroke="#f2d470" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/>
-        ${CONSTELLATION.map(([x, y], i) => alvaStar(x, y, 4.2, 30 + i) + (numbers ? `<text x="${x + 5}" y="${y - 5}" font-size="7" fill="#f4ecd6">${i + 1}</text>` : '')).join('')}</svg>`;
+        ${CONSTELLATION.map(([x, y], i) => alvaStar(x, y, 4.2, 30 + i, { gold }) + (numbers ? `<text x="${x + 5}" y="${y - 5}" font-size="7" fill="#f4ecd6">${i + 1}</text>` : '')).join('')}</svg>`;
 }
 
 // little stamps on Klo's postcards home: the place each was posted from
@@ -218,9 +222,10 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     const ui = createNotebookUI(host, {
         voice,
         assetBase,
-        actionIcons: [[SV.CONTEXT.travel, 'rocket']],
+        actionIcons: [[SV.CONTEXT.travel, 'rocket'], [SV.CONTEXT.replay, 'replay']],
         handlers: {
             ...handlers,
+            printLine: SV.printLine,
             speakerName,
             portrait: (who) => {
                 if (!FACES[who]) return undefined;
@@ -233,6 +238,20 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     });
     const root = ui.root;
     root.classList.add('a3');
+    const book = ui.hud.querySelector('.sk-journal-btn');
+    const envelope = svgBox('a3-mail-badge', `<svg viewBox="0 0 40 32" fill="#fff5ce" stroke="#48334e" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M3 4 37 3 38 28 2 29Z"/>
+        <path d="M3 4 19 19 37 3Z" fill="#ffda77"/>
+        <path d="m3 28 12-12m10 0 12 11" fill="none"/>
+        <path d="M20 24C5 16 15 8 20 14C26 7 34 17 20 24Z" fill="#ec6961" stroke-width="1.6"/>
+    </svg>`);
+    envelope.hidden = true;
+    book.append(envelope);
+    function setMail(unread) {
+        if (envelope.hidden === !unread) return;
+        envelope.hidden = !unread;
+        book.setAttribute('aria-label', unread ? NOTEBOOK.unread : BOOK.journal);
+    }
     const img = (name) => new URL(`${assetBase}assets/${name}.webp`, document.baseURI).href;
     const guide = createGuide(root, { img, portrait: ui.portrait, speakerName: ui.speakerName, heroScreen: () => handlers.heroScreen?.(), onGoalTap: () => handlers.openJournal(), voice });
     guide.show(false);
@@ -305,7 +324,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     // --- the research notebook: Forskningsdagbok · De försvunna stjärnorna (design section 13) ------------
     const NB = NOTEBOOK;
     const TAB_ICONS = ['shell', 'bulb', 'star', 'lens', 'note', 'watch', 'box'];
-    const FIRST_PAGE = 1, SECRETS_PAGE = 6;
+    const FIRST_PAGE = 1, MEASURES_PAGE = 5, SECRETS_PAGE = 6;
     const nbText = (k, ...a) => (typeof NB[k] === 'function' ? NB[k](...a) : NB[k] ?? '');
 
     /** The sky chart: the Moon, the constellations, the ring planet and the white hole, with the rocket's routes.
@@ -388,13 +407,19 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
 
     function journal(state) {
         const {
-            objective = null, lights = 0, total = 10, ended = false, place = '', kupa: under = [], constellation = false,
+            objective = null, lights = 0, total = 10, ended = false, place = '', kupa: under = [], lightsHome = false, gold = false, joinedStars = 0, constellation = false,
             hypotheses = [], answered = false, clues = [], facts = [], places = [], ringo = false, milky = false, team = {},
             measures = [], notesRubbed = false, notesInk = false, postcards = [], answerCard = false, secrets = []
         } = state;
         const found = secrets.filter(s => s.found).length;
         const rubbed = notesRubbed && !notesInk;
-        let turn = () => {};
+        let turn = () => {}, watchReply, unread = !!state.readAnswer;
+        function readReply() {
+            if (!unread) return;
+            unread = false;
+            watchReply?.disconnect();
+            state.readAnswer();
+        }
         const lit = Array.from({ length: 10 }, (_, i) => (under.length ? !!under[i] : i < lights));
         const pages = [
             // Framsida: the title, Nova's face (grumpy), the first line of the new page, the team
@@ -412,19 +437,35 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
             // Vad vet vi?: the mission, why, Novas kupa (the constellation after the finale), where we are, Klo's notes
             (c) => {
                 c.classList.add('sk-j-known');
-                c.append(el('h3', '', NB.mission));
                 if (objective) {
-                    c.append(el('p', 'sk-j-question sk-j-mission', objective.text));
-                    if (objective.why) c.append(el('h4', '', NB.why), el('p', 'sk-j-recap', objective.why));
+                    c.append(el('h3', '', NB.mission), el('p', 'sk-j-question sk-j-mission', objective.text));
+                    if (objective.why) {
+                        if (!ended) c.append(el('h4', '', NB.why));
+                        c.append(el('p', 'sk-j-recap', objective.why));
+                    }
                 }
-                // "Novas kupa" once she has put a light under it (the first light's scene) and said her name
-                const unnamed = team.nova === false || (!lights && !constellation);
-                c.append(el('h4', '', unnamed ? (NB.kupaBefore || NB.kupa) : NB.kupa));
-                if (constellation) {
-                    const sky = svgBox('a3-kupa-big a3-constellation', constellationSvg({ numbers: true }), NB.constellationName);
-                    c.append(sky);
-                    if (NB.constellationNote) c.append(el('p', 'sk-j-small', NB.constellationNote));
+                if (ended && answerCard) {
+                    const read = ui.button(NB.readAnswer, () => turn(MEASURES_PAGE, () => {
+                        const reply = root.querySelector('.a3-postcard.answer');
+                        if (!reply) return;
+                        reply.focus({ preventScroll: true });
+                        readReply();
+                        // Move only the paper, never the game or the browser viewport behind the book.
+                        const page = reply.closest('.sk-j-page');
+                        page.scrollTop = reply.offsetTop - Math.max(8, (page.clientHeight - reply.offsetHeight) / 2);
+                    }), 'sk-j-help a3-read-answer');
+                    read.prepend(svgBox('a3-stamp-art', stampSvg('answer')));
+                    c.append(read);
+                }
+                // The ten lights leave Nova's dome before Alva joins them. Only show lines already drawn.
+                if (lightsHome || constellation) {
+                    const sky = constellationSvg({ numbers: constellation || joinedStars > 0, gold: constellation || gold,
+                        joined: constellation ? undefined : joinedStars });
+                    c.append(el('h4', '', NB.sky), svgBox('a3-kupa-big a3-constellation', sky, constellation ? NB.constellationName : NB.lightsHome),
+                        el('p', 'sk-j-small', constellation ? NB.constellationNote : NB.lightsHome));
                 } else {
+                    const unnamed = team.nova === false || !lights;
+                    c.append(el('h4', '', unnamed ? (NB.kupaBefore || NB.kupa) : NB.kupa));
                     const aria = unnamed && WORDS.lightAria ? WORDS.lightAria(lights, total) : nbText('kupaAria', lights, total);
                     c.append(svgBox('a3-kupa-big', kupaSvg(lit, { big: true }), aria || `${lights} av ${total}`));
                 }
@@ -432,7 +473,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
                 if (ended) {
                     c.append(el('h4', '', NB.secrets), el('p', 'sk-j-recap', nbText('secretsCount', found, secrets.length)));
                     c.append(ui.button(NB.secretsOpen, () => turn(SECRETS_PAGE), 'sk-j-help a3-to-secrets'));
-                } else {
+                } else if (objective) {
                     const box = el('div', 'a3-notes');
                     box.setAttribute('aria-live', 'polite');
                     const ask = ui.button('', () => {
@@ -593,6 +634,17 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
                     for (const id of cards) {
                         if (!POSTCARDS[id]) continue;
                         const card = el('div', 'a3-postcard' + (id === 'answer' ? ' answer' : ''));
+                        if (id === 'answer') {
+                            card.tabIndex = -1;
+                            // Reading by scrolling through the postcards counts too. Opening the cover doesn't.
+                            if (unread && typeof IntersectionObserver === 'function') {
+                                watchReply?.disconnect();
+                                watchReply = new IntersectionObserver(([entry]) => {
+                                    if (card.isConnected && entry.intersectionRatio >= 0.6) readReply();
+                                }, { threshold: 0.6 });
+                                watchReply.observe(card);
+                            }
+                        }
                         card.append(svgBox('a3-stamp-art', stampSvg(id)), el('p', '', POSTCARDS[id]));
                         box.append(card);
                     }
@@ -626,7 +678,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
         const cls = 'a3-book' + (rubbed ? ' a3-rubbed' : '');
         ui.book({
             pages, tabs: (NB.tabs || []).map((label, i) => ({ label, icon: TAB_ICONS[i] })), head: NB.head, page: FIRST_PAGE,
-            insideCover, bind: (go) => { turn = go; }, focusTab: true, cls, onClose: handlers.resume
+            insideCover, bind: (go) => { turn = go; }, focusTab: true, cls, onClose: () => { watchReply?.disconnect(); handlers.resume?.(); }
         });
     }
 
@@ -680,7 +732,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
 
     const destroyBook = ui.destroy;
     return Object.assign(ui, {
-        guide, setLights, title, journal, travel, ending, names: NAMES,
+        guide, setLights, setMail, title, journal, travel, ending, names: NAMES,
         /** While the Moon is rubbed out the counter steps aside: on a phone on its side it lay over the Moon's eye. */
         setCinema(on) { if (kupa.classList.contains('aside') !== !!on) kupa.classList.toggle('aside', !!on); },
         /** Mira has drawn Suddet's eyes (after the finale): its face on the speaker tab has them from now on. */

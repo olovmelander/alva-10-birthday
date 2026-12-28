@@ -53,6 +53,9 @@ const glyphs = {
         <ellipse cx="20" cy="17" rx="12" ry="14" fill="#ffda59"/>
         <path d="M23 7q-9-2-11 8" stroke="#fff9cd" stroke-width="3"/>
         <path d="m21 10 2 5 5 1-4 4 1 5-5-3-5 2 1-5-3-4 5-1Z" fill="#ed9842" stroke="#ac6125" stroke-width="1.3"/>`,
+    replay: `<path d="M6 17A13 13 0 1 1 10 27" stroke-width="3"/>
+        <path d="M2 12 6 21 14 14Z" fill="#88b9d1"/>
+        <path d="m20 8 3 6 6 1-5 5 1 6-6-3-6 3 2-7-5-4 7-1Z" fill="#ffda66"/>`,
     rocket: `<path d="m11 18-7 3 9-11 7 1 7 7-1 7-10 7 1-8" fill="#e78144"/>
         <path d="M10 19Q20 2 34 3q-2 15-17 22Z" fill="#fffcf4"/>
         <circle cx="23" cy="13" r="4" fill="#75b9de"/>
@@ -290,7 +293,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             dlgName.textContent = who === 'note' || who === 'caption' ? '' : speakerName(who, text);
             const face = portrait(who);
             if (face) dlgName.prepend(face);
-            dlgText.textContent = text;
+            dlgText.textContent = handlers.printLine?.(text) ?? text;
             onSpeaker?.(who);
             const voiced = !!voice?.play(who, text, 'say');
             handlers.onSay?.(who, text, voiced);
@@ -396,6 +399,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
 
     // toasts (pencil notes that fade)
     const toasts = el('div', 'sk-toasts');
+    toasts.setAttribute('aria-live', 'polite');
     root.appendChild(toasts);
     function toast(text, ms = 2600) {
         if (!text) return;
@@ -716,7 +720,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
                 f.after?.();
                 f.leaf.remove();
             };
-            function turn(dir) {
+            function turn(dir, onShown) {
                 const leaf = el('div', `sk-j-flip sk-j-leaf ${spread && dir < 0 ? 'l' : 'r'} ${dir > 0 ? 'fwd' : 'back'}`);
                 leaf.setAttribute('aria-hidden', 'true');
                 const front = el('div', 'sk-j-face front'), back = el('div', 'sk-j-face back');
@@ -758,19 +762,21 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
                 const dark = spread ? [{ opacity: 0 }, { opacity: 0.32, offset: 0.5 }, { opacity: 0 }]
                     : dir > 0 ? [{ opacity: 0 }, { opacity: 0.5 }] : [{ opacity: 0.5 }, { opacity: 0 }];
                 const anims = [leaf.animate(frames, opts), ...shades.map((s) => s.animate(dark, opts))];
-                flip = { leaf, anims, after };
+                // A link into a long page can focus its destination once the leaf is out of the way.
+                const target = page;
+                flip = { leaf, anims, after: () => { after?.(); if (page === target) onShown?.(); } };
                 anims[0].onfinish = () => settle();
             }
-            function go(target) {
+            function go(target, onShown) {
                 target = Math.max(0, Math.min(N - 1, target));
                 const was = shown();
                 page = target;
                 const now = shown();
-                if (now[0] === was[0] && now[now.length - 1] === was[was.length - 1]) { marks(); return; }
+                if (now[0] === was[0] && now[now.length - 1] === was[was.length - 1]) { marks(); onShown?.(); return; }
                 handlers.onMenuSound?.('page');
                 settle();
-                if (lessMotion()) { layout(); return; }
-                turn(now[0] > was[0] ? 1 : -1);
+                if (lessMotion()) { layout(); onShown?.(); return; }
+                turn(now[0] > was[0] ? 1 : -1, onShown);
                 marks();
             }
             function step(d) {
@@ -803,6 +809,24 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
     }
 
     // --- pause ----------------------------------------------------------------------
+    // A browser can run out of space long after the title's storage probe.
+    // Speak once on a change, and keep the warning on the pause sheet.
+    let lastSaveOK = true;
+    function updatePauseGoal(head) {
+        head.querySelector('.sk-pause-goal')?.remove();
+        const mission = root.querySelector('.sk-goal:not(.empty) .sk-goal-label')?.textContent;
+        if (!lastSaveOK) head.append(el('span', 'sk-pause-goal sk-save-warning', UI.unsaved));
+        else if (mission && mission !== UI.goalLabel) head.append(el('span', 'sk-pause-goal', mission));
+    }
+    function saveResult(saved) {
+        if (typeof saved !== 'boolean' || lastSaveOK === saved) return;
+        lastSaveOK = saved;
+        // A visibility change can trigger a save while the pause sheet is already open.
+        const head = panel.querySelector('.sk-pause-head');
+        if (head) updatePauseGoal(head);
+        else if (!panel.querySelector('.sk-save-check')) toast(saved ? UI.savedAgain : UI.saveFailed, saved ? 2800 : 5500);
+    }
+
     function pauseMenu() {
         openPanel((c, sheet) => {
             c.classList.add('sk-pause');
@@ -811,8 +835,8 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             const title = el('h2', '', UI.pause);
             title.prepend(icon(root.classList.contains('a3') ? 'star' : root.classList.contains('a2') ? 'kelp' : 'shell'));
             head.append(title);
-            const mission = root.querySelector('.sk-goal:not(.empty) .sk-goal-label')?.textContent;
-            if (mission && mission !== UI.goalLabel) head.append(el('span', 'sk-pause-goal', mission));
+            head.setAttribute('aria-live', 'polite');
+            updatePauseGoal(head);
             c.append(head);
             const option = (image, label, action, cls) => {
                 const b = btn(label, action, cls);
@@ -834,7 +858,22 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             if (handlers.chooseAdventure) option('note', ADVENTURE_UI.choose, () => {
                 panelClose = null; closePanel(); handlers.chooseAdventure();
             }, 'sk-choose-adventure');
-            option('ticket', UI.back, () => { closePanel(); handlers.quit(); }, 'quiet');
+            const quit = () => { closePanel(); handlers.quit(); };
+            option('ticket', UI.back, () => {
+                if (handlers.saveProgress?.() !== false) { quit(); return; }
+                c.classList.add('sk-ask', 'sk-save-check');
+                panel.setAttribute('aria-label', UI.unsaved);
+                const note = el('p', 'sk-ask-q', UI.leaveUnsaved);
+                note.setAttribute('role', 'status');
+                const stay = btn(UI.resume, closePanel, 'primary');
+                const retry = btn(UI.retrySave, () => {
+                    if (handlers.saveProgress() === true) { quit(); return; }
+                    note.textContent = UI.saveFailed;
+                });
+                c.replaceChildren(el('h2', 'sk-save-warning', UI.unsaved), note, stay, retry, btn(UI.leaveAnyway, quit, 'quiet'));
+                c.scrollTop = 0;
+                stay.focus({ preventScroll: true });
+            }, 'quiet');
         }, { onClose: handlers.resume, kind: 'pause' });
     }
 
@@ -1099,7 +1138,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
     // ---------------------------------------------------------------------------
     return {
         root, hud, controls, stickZone, stickBase, stickKnob, hopBtn, actBtn, hideBtn, portrait, speakerName, updateSpeaker,
-        say, choice, toast, caption: captionShow, pulse, report, ending, journal, book, pauseMenu, settings, title, adventurePicker, slotPicker, draw,
+        say, choice, toast, saveResult, caption: captionShow, pulse, report, ending, journal, book, pauseMenu, settings, title, adventurePicker, slotPicker, draw,
         closePanel, voice,
         // the notebook's own pieces, for another adventure's panels
         openPanel, button: btn, art, tape, icon,

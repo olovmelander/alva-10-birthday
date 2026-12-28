@@ -119,12 +119,14 @@ export function describeGuidance(G, settings = {}) {
             progress(p.streck.d._ink, 1, W.progress.ink);
         }
     } else if (objective === 'p3' || objective === 'p3b') {
-        const key = p3.phase === 'move-pin' ? p3.action === 'act' ? 'p3PinPush' : 'p3PinApproach'
+        const pinMoving = p3.phase === 'move-pin' && !p3.action;
+        const key = pinMoving ? 'p3PinMoving'
+            : p3.phase === 'move-pin' ? p3.action === 'act' ? 'p3PinPush' : 'p3PinApproach'
             : p3.phase === 'seed-flight' ? 'p3Flight' : p3.phase === 'grow-roots' ? 'p3Roots'
             : p3.phase === 'unfold-ramp' ? 'p3Unfold' : ['reach-ledge', 'complete'].includes(p3.phase) ? 'p3Ledge'
             : p3.runup ? p3.stage === 3 ? 'p3UpperRunup' : 'p3SeedRunup'
             : p3.stage === 3 ? 'p3UpperSeed' : p3.stage === 2 ? 'p3SecondSeed' : 'ramp';
-        step(key, p3.target, p3.action, ['seed-flight', 'grow-roots', 'unfold-ramp'].includes(p3.phase) ? 'working' : 'approach');
+        step(key, p3.target, p3.action, pinMoving || ['seed-flight', 'grow-roots', 'unfold-ramp'].includes(p3.phase) ? 'working' : 'approach');
         control = p3.control;
         const label = { 'seed-flight': W.progress.seedFlight, 'grow-roots': W.progress.roots,
             'unfold-ramp': W.progress.unfold }[p3.phase];

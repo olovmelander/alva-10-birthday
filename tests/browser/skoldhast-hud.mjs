@@ -20,7 +20,7 @@ try {
         const host = document.querySelector('.sk-root');
         host.replaceChildren();
         const handlers = {
-            chooseAdventure() {}, getSettings: () => ({ help: 'ask', music: .8, sfx: .9, voice: 1, bigText: true }),
+            saveProgress: () => false, chooseAdventure() {}, getSettings: () => ({ help: 'ask', music: .8, sfx: .9, voice: 1, bigText: true }),
             setSetting() {}
         };
         window.views = [createUI, createA2UI, createA3UI].map(create => {
@@ -124,8 +124,65 @@ try {
     assert.equal(await page.locator('.sk-volume').first().textContent(), '75%');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.sk-panel').isVisible(), false);
+    await page.evaluate(() => window.views[2].pauseMenu());
+    const goal = page.locator('.sk-pause-goal');
+    const before = await goal.textContent();
+    await page.evaluate(() => window.views[2].saveResult(false));
+    assert.equal(await goal.textContent(), UI.unsaved);
+    await page.evaluate(() => window.views[2].saveResult(true));
+    assert.equal(await goal.textContent(), before);
+    await page.locator('.sk-pause .quiet').tap();
+    assert.equal(await page.locator(':focus').textContent(), UI.resume);
+    assert.equal(await page.locator('.sk-panel').getAttribute('aria-label'), UI.unsaved);
+    await checkLayout('.sk-save-check');
+    await page.getByText(UI.retrySave).tap();
+    assert.equal(await page.locator('.sk-save-check .sk-ask-q').textContent(), UI.saveFailed);
+    await checkLayout('.sk-save-check');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.sk-panel').isVisible(), false);
+    // On small phones the optional step-by-step card and Klo share the upper part of the screen.
+    await page.evaluate(async () => {
+        const { createGuide } = await import('../src/guide.mjs');
+        const { createKloUI } = await import('../src/klo-ui.mjs');
+        const { GUIDANCE, GOALS, KLO_COMPANION } = await import('../src/content/sv.mjs');
+        const [ui, , space] = window.views;
+        space.root.replaceWith(ui.root);
+        ui.root.querySelector('.sk-title .primary').click();
+        const klo = createKloUI(ui.root, { words: KLO_COMPANION.ui, portrait: ui.portrait });
+        klo.availability({ visible: true, enabled: true });
+        const guide = createGuide(ui.root, { portrait: ui.portrait, onDismissHelp() {} });
+        guide.goal(GOALS.p3Pin);
+        ui.showControls(true);
+        window.showPin = (requested, big) => {
+            ui.setBigText(big);
+            guide.context({ instruction: GUIDANCE.steps.p3PinApproach, key: 'p3PinApproach', action: 'move', requested,
+                controlText: GUIDANCE.controls.move.touch, progress: { label: GUIDANCE.progress.ramps(1), value: 1, total: 3 } });
+            guide.show(true);
+        };
+    });
+    for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        for (const big of [false, true]) for (const requested of [false, true]) {
+            const issues = await page.evaluate(async ([requested, big]) => {
+                window.showPin(requested, big);
+                await document.fonts.ready;
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                const panel = document.querySelector('.sk-context-guide');
+                const r = panel.getBoundingClientRect();
+                const overlaps = [...document.querySelectorAll('.sk-round, .sk-klo-call, .sk-goal, .sk-btn')].filter(el => {
+                    const b = el.getBoundingClientRect();
+                    return b.width && b.bottom > r.top && b.right > r.left && b.top < r.bottom && b.left < r.right;
+                }).map(el => el.className);
+                if (r.top < 0 || !r.width || r.right > innerWidth || r.left < 0 || r.bottom > innerHeight || panel.scrollWidth > panel.clientWidth + 1)
+                    overlaps.push('outside the screen');
+                if (innerHeight <= 600 && innerWidth < innerHeight && r.bottom > innerHeight * (requested ? 0.42 : 0.31)) overlaps.push('over the path');
+                return overlaps;
+            }, [requested, big]);
+            assert.deepEqual(issues, [], [width, height, big, requested, ...issues].join(' '));
+        }
+    }
     assert.deepEqual(errors, []);
-    console.log('Three returning-player titles, touch controls, phase clocks, pause and settings passed at five sizes.');
+    console.log('Three returning-player titles, touch controls, phase clocks, pause, save warnings and settings passed at five sizes.');
 } finally {
     await browser.close();
     server.close();

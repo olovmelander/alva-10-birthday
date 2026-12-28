@@ -5877,7 +5877,13 @@
                         throw error;
                     }
                     if (mine !== token) return;
-                    game = game || module.createGame({ host: document.body, assetBase: './skoldhast/' });
+                    game = game || module.createGame({
+                        host: document.body, assetBase: './skoldhast/',
+                        // Switching adventures can also require a new module after the first launch.
+                        onTransition: phase => {
+                            if (phase === 'error') { importFailed = true; show('failed'); }
+                        }
+                    });
                     await game.open();
                     if (mine === token) overlay.hidden = true;
                 } catch (error) {

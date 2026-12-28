@@ -131,8 +131,8 @@ export function createSave() {
         const ok = write(PREFIX + 'slot.' + id, profile);
         // If the save failed, keep the index in memory as well; do not persist
         // an index entry pointing to a profile that could not be written.
-        write(INDEX, ix, ok);
-        return ok;
+        // A missing index can make a new player invisible on the next visit.
+        return write(INDEX, ix, ok);
     }
 
     return {
@@ -190,7 +190,7 @@ export function createSave() {
             if (ix.last === id) ix.last = ix.slots[0] || null;
             write(INDEX, ix);
         },
-        persist() { try { navigator.storage?.persist?.(); } catch { /* a bonus, not a safeguard */ } }
+        persist() { try { navigator.storage?.persist?.()?.catch(() => {}); } catch { /* a bonus, not a safeguard */ } }
     };
 }
 

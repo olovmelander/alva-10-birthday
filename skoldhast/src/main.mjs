@@ -170,6 +170,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         // a touch shows them, the keyboard or a gamepad puts them away.
         setDevice(window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys');
         input = createInput(el, ui, {
+            onInterrupt: presses.clear,
             canvas: app.canvas,
             settings: () => settings,
             mode: () => G?.player?.mode,
@@ -579,7 +580,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         // ask once for storage the browser won't evict (a bonus, not a safeguard: plan §8.6)
         if (!persistAsked) { persistAsked = true; saver.persist(); }
         const data = G.serialize();
-        saver.store(slot.id, slot.label, { ...data, settings, note, companionHints: companion?.serialize() || [], strokes: G.userStrokes || null, ended: G.flags.has('ended') }, adventureId);
+        const saved = saver.store(slot.id, slot.label, { ...data, settings, note, companionHints: companion?.serialize() || [], strokes: G.userStrokes || null, ended: G.flags.has('ended') }, adventureId);
+        ui?.saveResult(saved);
+        return saved;
     }
 
     // --------------------------------------------------------------------------------
@@ -836,6 +839,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
                 }
                 resume();
             },
+            saveProgress: () => saveNow(),
             quit: () => close(),
             chooseAdventure: () => chooseAdventure(),
             getSettings: () => settings,

@@ -4,7 +4,7 @@ import { createGame } from '../skoldhast/src/launcher.mjs';
 import { ADVENTURES, FIRST_ADVENTURE } from '../skoldhast/src/adventures.mjs';
 
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
-function fixture({ catalogue = ADVENTURES, profile = {}, loadRuntime } = {}) {
+function fixture({ catalogue = ADVENTURES, profile = {}, loadRuntime, onTransition } = {}) {
     const events = [], runtimes = [];
     const saver = {
         last: () => 'alva', loadProfile: () => ({ data: profile }),
@@ -19,7 +19,7 @@ function fixture({ catalogue = ADVENTURES, profile = {}, loadRuntime } = {}) {
         };
         runtimes.push(runtime); return runtime;
     } };
-    const game = createGame({ catalogue, saver,
+    const game = createGame({ catalogue, saver, onTransition,
         loadRuntime: loadRuntime ? entry => loadRuntime(entry, module) : async entry => { events.push(['load', entry.id]); return module; },
         onClose: () => events.push(['host-close'])
     });
@@ -104,10 +104,11 @@ test('closing during a module download prevents construction and allows reopenin
 });
 
 test('a runtime retry remains owned by the series launcher', async () => {
-    const { game, runtimes } = fixture();
+    const { game, runtimes, events } = fixture();
     await game.open();
     await runtimes[0].options.onRestart();
     assert.equal(runtimes.length, 2);
+    assert.ok(!events.some(([kind]) => kind === 'host-close'));
     assert.equal(game.state, 'open');
     assert.equal(game.debug, runtimes[1].debug);
     await game.close();
@@ -149,5 +150,54 @@ test('a failed module download can be retried', async () => {
     assert.equal(game.state, 'closed');
     await game.open();
     assert.equal(game.state, 'open');
+    await game.close();
+});
+
+test('renderer cleanup during an unsuccessful open shows recovery without navigating away', async () => {
+    const phases = [];
+    let first = true;
+    const { game, events, runtimes } = fixture({ onTransition: phase => phases.push(phase),
+        loadRuntime: (entry, module) => ({ createGame(options) {
+            const runtime = module.createGame(options);
+            if (first) runtime.open = async () => {
+                first = false;
+                runtime.state = 'opening';
+                await runtime.close();
+                throw new Error('stylesheet missing');
+            };
+            return runtime;
+        } })
+    });
+    await assert.rejects(game.open(), /stylesheet missing/);
+    assert.equal(game.state, 'closed');
+    await game.open();
+    assert.deepEqual(phases, ['loading', 'error', 'loading', 'ready']);
+    assert.ok(!events.some(([kind]) => kind === 'host-close'));
+    await runtimes[1].close();
+    assert.equal(events.at(-1)[0], 'host-close');
+});
+
+test('a retry card reopens the requested adventure and remembers it only after success', async () => {
+    const profile = { completedAdventures: [FIRST_ADVENTURE] };
+    let failed = false;
+    const { game, events, runtimes } = fixture({ profile,
+        loadRuntime: (entry, module) => ({ createGame(options) {
+            const runtime = module.createGame(options);
+            if (entry.id === 'adventure-2' && !failed) runtime.open = async () => {
+                failed = true;
+                runtime.state = 'failed';
+            };
+            return runtime;
+        } })
+    });
+    await game.open();
+    await game.switchAdventure('adventure-2');
+    assert.equal(game.state, 'failed');
+    assert.equal(profile.activeAdventure, FIRST_ADVENTURE);
+    await runtimes[1].options.onRestart();
+    assert.equal(game.state, 'open');
+    assert.equal(game.activeAdventure, 'adventure-2');
+    assert.equal(profile.activeAdventure, 'adventure-2');
+    assert.ok(!events.some(([kind]) => kind === 'host-close'));
     await game.close();
 });

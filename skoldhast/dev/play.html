@@ -11,9 +11,16 @@
 <!-- Development page: opens the game directly (no ticket page). ?debug shows the fps overlay.
      ?adventure=2 opens Äventyr 2 (Den magiska skogen) before it is released. -->
 <script type="module">
-import { createGame } from '../src/launcher.mjs';
-const game = createGame({ host: document.body, assetBase: '../' });
-game.open();
+// Preserve old shared links and keep programmatic close/reopen available to the tests.
+try {
+    const { createGame } = await import('../src/launcher.mjs');
+    const game = createGame({
+        host: document.body, assetBase: '../',
+        onClose: ({ fromGame } = {}) => { if (fromGame) location.replace('../../'); },
+        onTransition: state => { if (state === 'error') location.replace('../'); }
+    });
+    await game.open();
+} catch { location.replace('../'); }
 </script>
 </body>
 </html>

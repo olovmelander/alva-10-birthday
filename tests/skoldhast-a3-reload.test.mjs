@@ -63,7 +63,14 @@ test('breakfast: the count, the first clue and hypothesis 1 come back after a re
     const save = saveWhen(R, STORY.breakfast);
     await route.begin(R);
     await route.breakfast(R);
+    const before = createRobot();
+    before.G.restore(save.data);
+    assert.ok(before.has('breakfast'), 'the box is already empty');
+    assert.equal(before.story.notebook().team.nova, false, 'the second bubble is still hers to say');
+    assert.equal(before.story.notebook().objective, null);
+    assert.equal(before.story.notes(), null);
     const Q = await reload(save.data);
+    assert.equal(Q.story.notebook().team.nova, true);
     await Q.hold(2); await Q.settle();
     assert.ok(said(Q, STORY.breakfast) && said(Q, STORY.count) && said(Q, STORY.hypothesis1));
     assert.deepEqual(notes(Q), notes(R));

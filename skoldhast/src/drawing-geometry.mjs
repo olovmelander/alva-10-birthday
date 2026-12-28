@@ -41,10 +41,12 @@ export function simplifyStroke(points, maxPoints = 200, tolerance = 0.0015) {
 }
 
 /** Taps credit one point; a continuous segment credits every checkpoint it actually crosses. */
-export function createTrace(initial, { stopAt, allowReverse = false, tapRadius = 44 } = {}) {
+export function createTrace(initial, { stopAt, allowReverse = false, tapRadius = 44, initialProgress = 0 } = {}) {
     let anchors = initial.map(p => p.slice()), progress = 0, reversed = false, previous = null, saved = null;
     const ordered = () => reversed ? anchors.slice().reverse() : anchors;
     const limit = () => Math.min(anchors.length, stopAt || anchors.length);
+    // A count identifies an unfinished path only when its order is fixed.
+    if (!allowReverse && Number.isInteger(initialProgress) && initialProgress > 0 && initialProgress <= limit()) progress = initialProgress;
     // A circle starts and finishes at the same dot. Its second dot determines
     // the direction. Do not decide from a floating point tie at the first one.
     const closed = () => anchors.length > 3 && distance(anchors[0], anchors.at(-1)) < 0.01;

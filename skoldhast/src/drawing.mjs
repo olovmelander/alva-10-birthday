@@ -59,8 +59,10 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         const promise = new Promise(r => { resolve = r; });
         const initial = points(opts.anchors || opts.getGeometry?.()?.anchors);
         const guided = initial.length > 0;
+        // A numbered, saved path has a fixed order. Once a star lights up it belongs to the player.
+        const keepStars = guided && opts.numbers && !!opts.onProgress && !opts.allowReverse;
         // Reserve the progress label's line height before measuring the toolbar.
-        if (guided) trace = createTrace(initial, { stopAt: opts.stopAt, allowReverse: !!opts.allowReverse });
+        if (guided) trace = createTrace(initial, { stopAt: opts.stopAt, allowReverse: !!opts.allowReverse, initialProgress: opts.initialProgress });
         const choices = !guided && Array.isArray(opts.palette) ? opts.palette : [];
         let selected = choices.find(p => p.id === opts.selectedColor)?.id || choices[0]?.id;
         const paletteButtons = [];
@@ -85,6 +87,7 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         prompt.textContent = opts.prompt || '';
         layer.classList.toggle('guided', guided); layer.classList.toggle('free', !guided);
         layer.classList.remove('preview', 'drawing'); layer.classList.add('on');
+        layer.classList.toggle('numbered', !!opts.numbers);
         progress.hidden = !guided;
         keyboard.hidden = !!window.matchMedia?.('(pointer: coarse)').matches;
         done.hidden = guided;
@@ -92,13 +95,17 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         const sound = () => onUiSound?.('ui');
         const setHint = (text) => { if (hint.textContent !== (text || '')) hint.textContent = text || ''; };
         function status(message) {
-            setHint(message || (guided ? words.traceHint : ready ? words.previewHint : words.freeHint));
+            setHint(message || (guided ? opts.traceHint || words.traceHint : ready ? words.previewHint : words.freeHint));
             redo.disabled = !draft.length && !(trace?.progress);
             done.disabled = !ready;
             layer.classList.toggle('preview', ready && !guided);
             if (guided && trace) {
-                const label = typeof words.progress === 'function' ? words.progress(trace.progress, trace.total) : '';
-                if (progress.textContent !== label) progress.textContent = label;
+                const format = opts.progressLabel || words.progress;
+                const label = typeof format === 'function' ? format(trace.progress, trace.total) : '';
+                if (progress.textContent !== label) {
+                    progress.textContent = label;
+                    progress.setAttribute('aria-valuetext', label);
+                }
                 progress.setAttribute('aria-valuemin', '0'); progress.setAttribute('aria-valuemax', String(trace.total));
                 progress.setAttribute('aria-valuenow', String(trace.progress));
                 progress.style.setProperty('--draw-progress', String(trace.progress / Math.max(1, trace.total)));
@@ -110,8 +117,13 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         }
         function cancelGesture(message) {
             if (pointer === null) return;
-            clearTimeout(finishTimer); finishTimer = null;
-            trace?.cancel();
+            if (keepStars) {
+                trace.end();
+                message = opts.traceHint;
+            } else {
+                clearTimeout(finishTimer); finishTimer = null;
+                trace?.cancel();
+            }
             draft = gestureBefore.draft; ready = gestureBefore.ready;
             releasePointer(); gestureBefore = null;
             layer.classList.remove('drawing'); status(message); render();
@@ -127,7 +139,10 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         function finish(useExample = false) {
             if (!active) return;
             let result;
-            if (guided) result = trace.points.slice(0, trace.total);
+            if (guided) {
+                result = trace.points.slice(0, trace.total);
+                opts.onProgress?.(trace.total);
+            }
             else if (useExample || !ready) result = simplifyStroke(ghost.map(p => toUnit(p, source)), 200).map(p => fromUnit(p, source));
             else result = simplifyStroke(draft, 200).map(p => fromUnit(p, source));
             cancel();
@@ -140,7 +155,9 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         }
         function restart() {
             cancelGesture(); clearTimeout(finishTimer); finishTimer = null;
-            draft = []; ready = false; trace?.reset(); status(); render();
+            draft = []; ready = false; trace?.reset();
+            if (guided) opts.onProgress?.(0);
+            status(); render();
             layer.focus({ preventScroll: true });
         }
         function layout() {
@@ -190,6 +207,27 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             }
             ctx.lineTo(...path.at(-1)); ctx.stroke(); ctx.restore();
         }
+        // Each numbered paper dot becomes a gold star. Keep the next one round,
+        // with a white ring, so its shape also marks where to continue.
+        function starDot([x, y], radius, index) {
+            const r = Math.min(22, radius * 1.65);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.15 + 0.1 * (index % 4));
+            const light = ctx.createRadialGradient(0, 0, r * .4, 0, 0, r * 1.55);
+            light.addColorStop(0, 'rgba(255,215,97,.72)'); light.addColorStop(1, 'rgba(255,194,61,0)');
+            ctx.fillStyle = light; ctx.fillRect(-2 * r, -2 * r, 4 * r, 4 * r);
+            ctx.beginPath();
+            for (let k = 0; k < 10; k++) {
+                const a = k * Math.PI / 5, length = k % 2 ? .59 * r : r;
+                ctx.lineTo(Math.sin(a) * length, -Math.cos(a) * length);
+            }
+            ctx.closePath(); ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#744521'; ctx.lineWidth = 3.5; ctx.stroke();
+            ctx.fillStyle = '#ffdb66'; ctx.fill();
+            ctx.strokeStyle = '#fff2b0'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.restore();
+        }
         function render() {
             if (!active || !display) return;
             ctx.clearRect(0, 0, W, H);
@@ -212,25 +250,34 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
                     line = guideThrough(line, path, trace.total);
                 }
                 stroke(line, { width: 4, alpha: 0.35, dashed: true });
-                stroke(guideThrough(line, path, trace.progress), { width: 5, alpha: 0.9 });
+                const joined = guideThrough(line, path, trace.progress);
+                if (opts.numbers) stroke(joined, { width: 11, alpha: .2 });
+                stroke(joined, { width: 5, alpha: 0.9 });
+                if (opts.numbers) stroke(joined, { color: '#fff3a7', width: 2, alpha: .85 });
                 stroke(draft.map(p => fromUnit(p, display)), { width: 3, alpha: 0.55 });
                 path.forEach((p, i) => {
                     // A closing dot shares the start. Draw the active one on top.
                     if (i === path.length - 1 && trace.progress < i && distance(p, path[0]) < 0.01) return;
                     const gap = i ? distance(p, path[i - 1]) : path.length > 1 ? distance(p, path[1]) : 44;
                     const radius = Math.max(5, Math.min(opts.dotRadius || 16, gap * 0.35));
-                    ctx.beginPath(); ctx.arc(...p, radius, 0, Math.PI * 2);
-                    ctx.fillStyle = i < trace.progress ? '#668469' : '#fbf8f1'; ctx.fill();
-                    ctx.lineWidth = i === trace.progress ? 3 : 1.5;
-                    ctx.strokeStyle = i === trace.progress ? '#bd812b' : '#887b69'; ctx.stroke();
-                    if (i === trace.progress) { ctx.beginPath(); ctx.arc(...p, radius + 6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(189,129,43,.32)'; ctx.lineWidth = 4; ctx.stroke(); }
+                    if (opts.numbers && i < trace.progress) starDot(p, radius, i);
+                    else {
+                        ctx.beginPath(); ctx.arc(...p, radius, 0, Math.PI * 2);
+                        ctx.fillStyle = i < trace.progress ? '#668469' : '#fbf8f1'; ctx.fill();
+                        ctx.lineWidth = i === trace.progress ? 3 : 1.5;
+                        ctx.strokeStyle = i === trace.progress ? '#bd812b' : '#887b69'; ctx.stroke();
+                        if (i === trace.progress) {
+                            ctx.beginPath(); ctx.arc(...p, radius + 6, 0, Math.PI * 2);
+                            ctx.strokeStyle = opts.numbers ? '#fffae4' : 'rgba(189,129,43,.32)'; ctx.lineWidth = 4; ctx.stroke();
+                        }
+                    }
                     // dot to dot (Äventyr 3's constellation): the number inside each dot, from one
                     if (opts.numbers) {
-                        const size = Math.max(13, Math.min(20, radius * 1.15));
+                        const size = Math.max(13, Math.min(20, radius * 1.32));
                         ctx.font = `bold ${size}px "Patrick Hand", "Comic Sans MS", sans-serif`;
                         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                         const ox = p[0], oy = p[1] + 1;
-                        ctx.fillStyle = i < trace.progress ? '#ffffff' : '#3b3530'; ctx.fillText(String(i + 1), ox, oy);
+                        ctx.fillStyle = '#342b27'; ctx.fillText(String(i + 1), ox, oy);
                     }
                 });
             }
@@ -254,18 +301,23 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             ready = false; gestureLength = 0;
             canvas.setPointerCapture?.(pointer); layer.classList.add('drawing');
             append(p);
-            if (trace?.begin(authored(p))) onPencil?.(0.15);
+            if (trace?.begin(authored(p))) {
+                onPencil?.(0.15);
+                if (keepStars) opts.onProgress(trace.progress);
+            }
             status(); render();
             if (trace?.complete) completeSoon();
         }, { signal });
         canvas.addEventListener('pointermove', (event) => {
             if (event.pointerId !== pointer) return;
             event.preventDefault();
+            const before = trace?.progress;
             const samples = event.getCoalescedEvents?.() || [];
             for (const e of [...samples, event]) {
                 const p = local(e); append(p);
                 if (trace?.move(authored(p))) onPencil?.(0.15);
             }
+            if (keepStars && trace.progress !== before) opts.onProgress(trace.progress);
             status(); render();
             if (trace?.complete) completeSoon();
         }, { signal });
@@ -274,7 +326,8 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             event.preventDefault();
             const p = local(event); append(p); trace?.move(authored(p)); trace?.end();
             releasePointer(); gestureBefore = null; layer.classList.remove('drawing');
-            if (!guided) ready = gestureLength >= 12 && draft.length >= 2;
+            if (guided) opts.onProgress?.(trace.progress);
+            else ready = gestureLength >= 12 && draft.length >= 2;
             status(!guided && !ready ? words.shortHint : null); render();
             if (trace?.complete) completeSoon();
         }, { signal });
@@ -302,6 +355,7 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         }, { signal, capture: true });
         current = { cancel, layout };
         status(); layout(); layer.focus({ preventScroll: true });
+        if (trace?.complete) completeSoon();
         return promise;
     }
     return {

@@ -1,6 +1,9 @@
 /* Äventyr 3: De försvunna stjärnorna – additions to skoldhast.css (loaded by its runtime). */
 
 /* --- the HUD: Novas kupa, where Äventyr 2 counted its eggs (by the pause button, clear of the goal note) -------- */
+.a3-mail-badge { position: absolute; width: 30px; bottom: -3px; right: -5px; pointer-events: none;
+    transform: rotate(9deg); filter: drop-shadow(0 1px 2px #452b5370); }
+.a3-mail-badge svg { display: block; width: 100%; }
 .sk-hud .a3-kupa { position: absolute; top: max(14px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 62px);
     pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 14px;
     background: rgba(30, 26, 52, .8); box-shadow: inset 0 0 0 1.5px rgba(178, 140, 220, .45), 0 2px 6px rgba(20, 18, 34, .25);
@@ -177,6 +180,9 @@
 .a3-locked { margin: 12px 4px 0 !important; padding: 14px 18px; border: 2px dashed rgba(59, 53, 48, .45); border-radius: 8px;
     font-size: calc(21px * var(--fz)); transform: rotate(-1deg); background: rgba(255, 250, 235, .6); }
 .a3-book .a3-to-secrets { margin-top: 6px; }
+.a3-book .a3-read-answer { max-width: 100%; margin-top: 6px; padding: 5px 12px; }
+.a3-read-answer .a3-stamp-art { width: 30px; transform: rotate(-6deg); }
+.a3-postcard.answer:focus-visible { outline: 2px solid #914622; outline-offset: 3px; }
 
 /* --- the rocket's travel card ("Res") ---------------------------------------------------------- */
 .sk-sheet-travel { width: min(520px, 100%); }

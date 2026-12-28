@@ -248,7 +248,9 @@ export function createInput(root, ui, opts) {
         if (down(PAD.left)) x = -1; if (down(PAD.right)) x = 1;
         if (down(PAD.up)) y = -1; if (down(PAD.down)) y = 1;
         const anyPress = gp.buttons.some((_, i) => pressed(i)) || Math.abs(x) > 0.5 || Math.abs(y) > 0.5;
-        if (anyPress) { setDevice('pad'); pad.active = true; }
+        // A gentle tilt moves the horse before it is enough to switch the control hints.
+        pad.active = true;
+        if (anyPress) setDevice('pad');
         const scope = enabled ? opts.focusScope?.() : null;
         if (scope) {
             // menus, choices, the title page and Klo's conversation
@@ -295,8 +297,16 @@ export function createInput(root, ui, opts) {
             try { target.releasePointerCapture?.(id); } catch { /* already lost */ }
         }
     };
-    window.addEventListener('blur', releaseAll, sig);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }, sig);
+    const interrupt = () => { releaseAll(); opts.onInterrupt?.(); };
+    window.addEventListener('blur', interrupt, sig);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); }, sig);
+    // Browser toolbars can resize the viewport during a drag. Only release when the axes swap.
+    let landscape = window.innerWidth > window.innerHeight;
+    window.addEventListener('resize', () => {
+        const next = window.innerWidth > window.innerHeight;
+        if (next !== landscape) interrupt();
+        landscape = next;
+    }, sig);
 
     return {
         /** Continuous input: x, y in -1..1 */

@@ -26,16 +26,23 @@
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
 import { CONTEXT, FEEDBACK } from './content/sv.mjs';
-import { LIGHT_IDS, TRAVEL } from './content/world.mjs';
+import { CONSTELLATION, LIGHT_IDS, TRAVEL } from './content/world.mjs';
 
 const TOUCH = 0.85 * HL;
 const TALK = 2.6 * HL;
 const ROCKET_REACH = 2.2 * HL;
 
 const OUTLINE_PARTS = 12;
+export const MAIL_DELAY = 50; // seconds of free play, across visits
+
+export function canReplayBelt(G) {
+    return G.sceneId === 'stjarn' && G.areas.has('belt') && !G.flags.has('belt_lit') && !G.flags.has('ended');
+}
 
 export function createPuzzleState() {
     return {
+        joinedStars: 0,      // stars reached in the numbered constellation
+        mailWait: 0,
         box: null,           // M1: the cereal box's x on the shelf (null = at its start)
         boxFall: null,       // { t } while it sinks down to Nova's bed
         angryUntil: -1,      // M3: Nova's lamps are red (and light the dark) until this time
@@ -341,8 +348,12 @@ export function contextAction(G) {
         .filter(a => a?.visible && a.follow && a.scene === G.sceneId && Math.abs(p.x - a.x) < TALK && Math.abs(p.y - a.y) < 1.4 * HL)
         .sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x));
     if (near.length) {
-        const who = (near.length > 1 && near[0].id === G.lastTalk ? near[1] : near[0]).id;
-        return { id: 'talk-' + who, label: CONTEXT.talk, who, run: () => { G.lastTalk = who; G.emit('talk', { who }); } };
+        // Offer Nova's demonstration first at the stones, but still let Klo take the next turn.
+        const replay = canReplayBelt(G) && near.some(a => a.id === 'nova');
+        const first = replay ? 'nova' : near[0].id;
+        const who = near.length > 1 && first === G.lastTalk ? near.find(a => a.id !== first).id : first;
+        const label = replay && who === 'nova' ? CONTEXT.replay : CONTEXT.talk;
+        return { id: 'talk-' + who, label, who, run: () => { G.lastTalk = who; G.emit('talk', { who }); } };
     }
     return null;
 }
@@ -364,6 +375,12 @@ export function travelPlaces(G) {
 }
 
 export function restorePuzzles(G, puz) {
+    // A count cannot advance the story, and an earlier scene cannot seed the drawing.
+    const stars = puz.joinedStars;
+    G.puz.joinedStars = G.flags.has('moon_whole') && G.flags.has('lights_home') && G.flags.has('gold') &&
+        !G.flags.has('constellation') && Number.isInteger(stars) && stars > 0 && stars <= CONSTELLATION.length ? stars : 0;
+    G.puz.mailWait = G.flags.has('ended') && !G.flags.has('card_answer') && Number.isFinite(puz.mailWait)
+        ? Math.max(0, Math.min(MAIL_DELAY, puz.mailWait)) : 0;
     G.puz.box = Number.isFinite(puz.box) ? puz.box : null;
     G.puz.ice = Number.isFinite(puz.ice) ? puz.ice : null;
     G.puz.ride = Number.isFinite(puz.ride) ? puz.ride : 0;

@@ -475,10 +475,18 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                 const signal = new PIXI.Graphics();
                 signal.label = 'belt-signal-' + s.belt;
                 signal.position.set(cx, cy - h(0.9));
-                signal.poly(starPoints(68, 0.46, { seed: 3, crooked: 0.6 }).flat())
-                    .fill(pen.fill(0xffda66)).stroke(pen.line(0xffffcd, 7));
+                const face = starPoints(100, 0.62, { seed: 3, crooked: 0.6 }).flat();
+                signal.poly(face).fill({ color: 0xffca4e, alpha: 0.8 });
+                signal.poly(face).fill(pen.fill(0xffe682)).stroke(pen.line(0xffffcd, 8));
+                // The count lives only inside the flash. It follows the authored order, even with sound off.
+                const beat = S.def.belt.order.indexOf(s.belt) + 1;
+                if (beat === 1) signal.moveTo(-21, -16).lineTo(2, -36).lineTo(2, 35).moveTo(-16, 35).lineTo(20, 35);
+                if (beat === 2) signal.moveTo(-22, -18).bezierCurveTo(-15, -52, 48, -39, 9, 3).lineTo(-23, 33).lineTo(23, 32);
+                if (beat === 3) signal.moveTo(-21, -28).bezierCurveTo(14, -53, 45, -9, -4, -3)
+                    .bezierCurveTo(45, -5, 23, 56, -22, 29);
+                signal.stroke({ color: 0x432453, width: 14, join: 'round', cap: 'round' });
                 for (const [x, y] of [[-1, -0.5], [1, -0.5], [0, -1], [0, 1]]) {
-                    signal.moveTo(x * 82, y * 82).lineTo(x * 113, y * 113);
+                    signal.moveTo(x * 108, y * 108).lineTo(x * 139, y * 139);
                 }
                 signal.stroke(pen.line(0xfff3ab, 8));
                 signal.visible = false;
@@ -1390,7 +1398,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         for (const [id, st] of Object.entries(S.beltStones || {})) {
             const on = lit.includes(id), blink = S.blink?.id === id ? S.blink.k : 0;
             st.signal.visible = blink > 0 && !F.has('belt_lit');
-            if (st.signal.visible) st.signal.scale.set(clamp(0.2 / cam.zoom, 0.85, 1.6));
+            if (st.signal.visible) st.signal.scale.set(clamp(0.215 / cam.zoom, 0.7, 2.1));
             st.lit.alpha = lerp(st.lit.alpha, on ? 0.75 : blink * 0.9, 1 - Math.exp(-10 * dt));
             st.glowS.alpha = 0.3 + (on ? 0.3 : 0) + (rm ? 0 : 0.08 * Math.sin(t * 2 + st.cx));
         }
@@ -1840,7 +1848,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         if (S.lesson) {
             const n = G.actors.nova;
             const left = Math.min(snap.x, n?.x ?? snap.x, S.lesson.left) - h(1.25);
-            const right = Math.max(snap.x, n?.x ?? snap.x, S.lesson.right) + h(1.25);
+            const right = Math.max(snap.x, n?.x ?? snap.x, S.lesson.right) + h(1.65);
             tx = (left + right) / 2;
             ty = h(-1.25);
             zoom = Math.min(zoom, W / (right - left));

@@ -4,7 +4,7 @@ import { ADVENTURES, FIRST_ADVENTURE, adventureStatus, previewIds, withPreview }
 import { createSave } from './save.mjs';
 
 export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave(),
-    loadRuntime = adventure => import(adventure.module), onClose,
+    loadRuntime = adventure => import(adventure.module), onClose, onTransition,
     preview = typeof location !== 'undefined' ? previewIds(location.search + location.hash) : [], ...options } = {}) {
     // a previewed adventure (?adventure=2) opens directly, released or not
     const catalogue = withPreview(shipped, preview);
@@ -31,7 +31,12 @@ export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave
         if (token !== generation) return false;
         const runtime = module.createGame({ ...options, saver, adventureId: id, slotId, preview: preview.includes(id),
             onSlotChange: selected => { selectedSlot = selected; },
-            onRestart: async () => { await close(); return open(); },
+            // Retrying a failed runtime must stay on the selected page of the book.
+            // A host may navigate away on close, and the previous save may name a different adventure.
+            onRestart: () => {
+                if (current !== runtime || pending || closing) return;
+                return track(launch(id, selectedSlot));
+            },
             onChooseAdventure: (next, selected) => {
                 switchAdventure(next, selected).catch(err => {
                     console.error('Sköldhästen: adventure', err);
@@ -39,10 +44,12 @@ export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave
                 });
             },
             onClose: () => {
-                if (current !== runtime) return;
+                // A failed open can tear down its own renderer. Let the catch below
+                // report the error instead of treating cleanup as a request to leave.
+                if (current !== runtime || state === 'opening') return;
                 current = null; activeAdventure = null; state = 'closed';
                 generation++;
-                onClose?.();
+                onClose?.({ fromGame: true });
             }
         });
         current = runtime;
@@ -59,15 +66,22 @@ export function createGame({ catalogue: shipped = ADVENTURES, saver = createSave
         }
         if (token !== generation) { await runtime.close(); return false; }
         state = runtime.state === 'failed' ? 'failed' : 'open';
-        saver.selectAdventure(slotId, id);
+        if (state === 'open') saver.selectAdventure(slotId, id);
         return true;
     }
 
     function track(work) {
         pending = work;
-        work.then(() => { if (pending === work) pending = null; }, () => {
-            if (pending === work) { pending = null; if (!current) state = 'closed'; }
-        });
+        onTransition?.('loading');
+        const settle = (result) => {
+            if (pending !== work) return;
+            pending = null;
+            if (closing || state === 'closing') return;
+            if (!current) state = 'closed';
+            // A runtime with its own WebGL/asset retry card is ready to show.
+            onTransition?.(result);
+        };
+        work.then(() => settle('ready'), () => settle('error'));
         return work;
     }
 

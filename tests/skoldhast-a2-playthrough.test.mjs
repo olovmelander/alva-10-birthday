@@ -308,6 +308,9 @@ test('Äventyr 2: a robot plays the whole adventure over four pages, to the moon
     assert.deepEqual(missing, [], 'measurements never written in');
     assert.equal(G.storm, 0, 'the storm is over');
     assert.ok(R.saves.some(s => s.ended), 'the ending saves its completion');
+    const moonSaves = R.saves.map(s => s.data.flags).filter(flags => flags.includes('moon'));
+    assert.ok(moonSaves.some(f => !f.includes('alva_stars')) && moonSaves.some(f => f.includes('hatched')));
+    for (const flags of moonSaves) assert.equal(flags.includes('clue_moon'), flags.includes('hatched'));
     const fx = R.log.filter(l => l.kind === 'fx').map(l => l.name);
     for (const name of ['cloudRide', 'eggsToNest', 'cloudArrive', 'moonDraw', 'starsDraw', 'moonrise', 'hatch', 'epilogue', 'ending'])
         assert.ok(fx.includes(name), 'moment ' + name);

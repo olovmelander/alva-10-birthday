@@ -13,7 +13,7 @@ export function createRobot() {
     const G = createGame();
     const log = [];
     const ui = {
-        say: async (lines) => { log.push({ t: G.time, kind: 'say', lines }); },
+        say: async (lines) => { log.push({ t: G.time, kind: 'say', lines, answered: G.has('clue_sudd') }); },
         think: (text) => log.push({ t: G.time, kind: 'think', text }),
         toast: (text) => log.push({ t: G.time, kind: 'toast', text }),
         caption: (text) => log.push({ t: G.time, kind: 'caption', text }),

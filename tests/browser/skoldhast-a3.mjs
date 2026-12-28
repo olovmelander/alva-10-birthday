@@ -148,7 +148,7 @@ await check('the last drawing keeps the dots through rotation and a real pointer
             return { anchors, top: box('toolbar').bottom, bottom: box('actions').top,
                 reached: Number(document.querySelector('.sk-draw.on .sk-draw-progress').getAttribute('aria-valuenow')) };
         });
-        assert.equal(reached, count, 'points already traced stay green');
+        assert.equal(reached, count, 'points already traced stay joined');
         assert.equal(anchors.length, 10);
         for (const [x, y] of anchors) assert.ok(x > 15 && x < width - 15 && y > top + 15 && y < bottom - 15,
             'the whole dot is reachable at ' + [width, height, x, y, top, bottom]);

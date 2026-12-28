@@ -84,10 +84,11 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     }
     function loadStyle() {
         if (document.querySelector('link[data-skoldhast-a3]')) return Promise.resolve();
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet'; link.href = new URL('./a3.css', import.meta.url).href; link.dataset.skoldhastA3 = '';
-            link.onload = link.onerror = () => resolve();
+            link.onload = resolve;
+            link.onerror = () => { link.remove(); reject(new Error(link.href)); };
             document.head.appendChild(link);
         });
     }
@@ -132,6 +133,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         view = createView(PIXI, app, { assets, G, heroFactory, lightTarget: () => ui?.lightTarget?.(app.canvas, app.screen) });
         setDevice(window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys');
         input = createInput(el, ui, {
+            onInterrupt: presses.clear,
             canvas: app.canvas,
             settings: () => settings,
             mode: () => G?.player?.mode,
@@ -295,6 +297,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         G.puz = createPuzzleState();
         ui.root.classList.remove('a3-finale');
         ui.setSuddEyes(false);
+        ui.setMail(false);
         G.frozen = null;
         for (const k of Object.keys(G.actors)) delete G.actors[k];
         G.checkpoint = 'start'; G.camHint = null; G.camLook = null; G.busy = 0; G.carry = null; G.selfDrawing = false;
@@ -361,6 +364,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         if (!g?.anchors?.length) return;
         ui.showControls(false); ui.guide.show(false); ui.keyPrompt(null);
         await ui.draw({ prompt, getGeometry: bounds => view.drawGuide(kind, bounds), numbers: !!g.numbers,
+            initialProgress: o.initialProgress, onProgress: o.onProgress, traceHint: o.traceHint, progressLabel: o.progressLabel,
             allowReverse: !!o.allowReverse, color: o.color || '#d9b43c', width: o.width || 5, dotRadius: o.dot || 12 });
         if (kind !== 'constellation') ui.showControls(true);
     }
@@ -379,6 +383,14 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 if (data?.finale) ui.showControls(false);
                 return view.fx(name, data);
             case 'caption': await Promise.all([ui.caption(data.text, 2600), G.wait(1.0)]); return;
+            case 'beltBlink': {
+                if (!data?.lesson) return view.fx(name, data);
+                // Only the guided replay owns the controls. Keep the pause button available.
+                const { controls } = ui;
+                controls.classList.add('off');
+                try { return await view.fx(name, data); }
+                finally { controls.classList.remove('off'); }
+            }
             case 'finDraw':
                 await drawWith('fin', WORDS.drawFin, { color: '#c0392b', width: 6 });
                 audio?.stinger?.('reveal');
@@ -388,7 +400,15 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 audio?.sfx?.('sparkle');
                 return view.fx('drawn', { kind: 'star' });
             case 'constellationDraw':
-                await drawWith('constellation', WORDS.drawConstellation, { color: '#e9b949', width: 4.5, dot: 13 });
+                await drawWith('constellation', WORDS.drawConstellation, {
+                    color: '#e9b949', width: 4.5, dot: 13, initialProgress: G.puz.joinedStars,
+                    traceHint: WORDS.constellationHint, progressLabel: WORDS.constellationProgress,
+                    onProgress(count) {
+                        if (G.puz.joinedStars === count) return;
+                        G.puz.joinedStars = count;
+                        saveNow();
+                    }
+                });
                 audio?.stinger?.('discovery');
                 audio?.melodyPhrase?.(12, { inst: 'harm' });
                 return view.fx('drawn', { kind: 'constellation' });
@@ -439,7 +459,9 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     function saveNow(o = {}) {
         if (hydrating || !G || !G.flags.has('b:arrive')) return;
         const data = G.serialize();
-        saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        const saved = saver.store(slot.id, slot.label, { ...data, settings, strokes, ended: !!o.ended || G.flags.has('ended') }, adventureId);
+        ui?.saveResult(saved);
+        return saved;
     }
 
     // --------------------------------------------------------------------------------
@@ -501,6 +523,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             remind(free);
             ui.guide.update();
             // a light still flying to Nova's dome is counted when it lands there (view.mjs)
+            ui.setMail(G.has('card_answer') && !G.has('post_read'));
             ui.setLights(G.lights() - (view?.lightsArriving || 0), LIGHT_TOTAL, G.has('constellation'));
             ui.setCinema?.(G.flags.has('climax') && !G.flags.has('outline_gone'));
             if (view && view.lightsLanded > lightsLanded) { lightsLanded = view.lightsLanded; audio?.note?.(2 + (G.lights() % 6), { inst: 'shell', vel: 0.5 }); }
@@ -626,12 +649,18 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         const id = [...(G?.areas || [])].reverse().find(a => WORDS.places[a]);
         if (!id) return WORDS.pages[G?.sceneId] || '';
         // "Novas krater" only once she has said her name (at breakfast)
-        return (!G.flags.has('breakfast') && WORDS.placesBefore?.[id]) || WORDS.places[id];
+        return (!G.flags.has('b:breakfast') && WORDS.placesBefore?.[id]) || WORDS.places[id];
     }
     function openJournal() {
         if (mode !== 'play' || ui.panelOpen()) return;
         pause(); audio?.sfx('page');
-        ui.journal({ ...story.notebook(), hint: () => story.hint(), notes: () => story.notes(), place: placeName() });
+        ui.journal({ ...story.notebook(), hint: () => story.hint(), notes: () => story.notes(), place: placeName(),
+            readAnswer: G.has('card_answer') && !G.has('post_read') ? () => {
+                G.flag('post_read');
+                ui.setMail(false);
+                saveNow();
+            } : null
+        });
     }
     let progressAt = 0, reminded = new Set();
     function remind(free) {
@@ -664,6 +693,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 ui.toast(WORDS.stuckDone, 2200);
                 resume();
             },
+            saveProgress: () => saveNow(),
             quit: () => close(),
             chooseAdventure: () => chooseAdventure(),
             getSettings: () => settings,

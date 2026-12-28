@@ -36,10 +36,11 @@ try {
         return d.mode === 'play' && !d.G.busy && d.G.areas.has('belt');
     });
     console.log('At the belt');
-    await p.evaluate(() => {
-        window.flashes = [];
-        d.G.emit('talk', { who: 'nova' });
-    });
+    await p.evaluate(() => { window.flashes = []; });
+    const replay = p.locator('.sk-act').filter({ hasText: 'Visa igen' });
+    await replay.waitFor({ state: 'visible' });
+    assert.equal(await p.evaluate(() => d.G.context.who), 'nova');
+    await replay.tap();
     await p.waitForFunction(() => {
         if (d.ui.dialogueOpen()) d.ui.advance();
         const get = label => d.app.stage.getChildByLabel(label, true);
@@ -48,6 +49,10 @@ try {
         if (active >= 0 && active !== flashes.at(-1)?.stone) {
             const lamps = [...get('nova-lamps').children].sort((a, b) => a.getGlobalPosition().x - b.getGlobalPosition().x);
             const bodies = [...stars, ...lamps];
+            const box = stars[active].getBounds();
+            if (box.x < 0 || box.x + box.width > innerWidth || box.width < 45)
+                throw Error('A numbered star does not fit on screen');
+            if (!d.ui.controls.classList.contains('off')) throw Error('Touch controls cover the lesson');
             const visible = bodies.every(sprite => {
                 const { x, y } = sprite.getGlobalPosition();
                 return x > 0 && x < innerWidth && y > 0 && y < innerHeight;
@@ -59,6 +64,7 @@ try {
     const flashes = await p.evaluate(() => window.flashes);
     console.log('Orion in portrait', flashes);
     assert.deepEqual(flashes, [1, 0, 2].map(stone => ({ stone, lamp: 2 * stone, visible: true })));
+    assert.ok(await p.evaluate(() => !d.ui.controls.classList.contains('off')), 'return control after the demonstration');
     await p.setViewportSize({ width: 844, height: 390 });
     await p.evaluate(() => {
         d.G.goto('ring', { x: 46.58 * 200, y: -0.04 * 200, facing: 1 });

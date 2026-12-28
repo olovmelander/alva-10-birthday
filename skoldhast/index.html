@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#294e3f">
+<title>Sköldhästen</title>
+<link rel="preload" href="fonts/patrick-hand-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="src/launcher.mjs">
+<style>
+/* The cover and recovery links must work even when the game stylesheet fails. */
+@font-face { font-family: 'Patrick Hand'; src: url(fonts/patrick-hand-latin.woff2); font-display: swap; }
+body { margin: 0; background: #294e3f; }
+#opening { position: fixed; inset: 0; z-index: 10061; display: flex; overflow: auto; box-sizing: border-box;
+    padding: max(18px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    background: radial-gradient(ellipse at 50% 40%, transparent 25%, #4f271758), url(assets/desk-wood.webp) center / 256px #c99867;
+    color: #39342f; text-align: center; font: 22px/1.16 'Patrick Hand', cursive; }
+#opening[hidden], #opening [hidden] { display: none; }
+#opening article { margin: auto; width: min(660px,100%); background: #406f43; padding: 11px 12px 14px 20px; box-sizing: border-box;
+    border-radius: 12px 13px 15px 10px; box-shadow: inset 0 0 0 2px #31502a, 0 5px #284f32, 1px 14px 28px #38180770; }
+#opening .leaf { position: relative; border-radius: 3px 6px 6px 2px; padding: clamp(24px,6vh,52px) 6% 20px;
+    box-shadow: 0 2px #d8cdb5, 1px 4px #f7eedc, 1px 5px #cbbb99;
+    background: linear-gradient(90deg, #6e50332e, transparent 4%), repeating-linear-gradient(transparent 0 32px,#7faad333 32px 33px), url(assets/ui-paper.webp) 0 0 / 256px #fffbee; }
+#opening .leaf::before { content: ''; position: absolute; width: 110px; height: 32px; left: 50%; top: -19px;
+    transform: translateX(-50%) rotate(-4deg); background: url(assets/ui-tape.webp) center / contain no-repeat; }
+#opening h1 { width: min(94%, 440px); aspect-ratio: 3.78; margin: 0 auto; overflow: hidden; font-size: clamp(36px,10vw,76px); }
+#opening h1 img { display: block; width: 100%; color: #31502a; }
+#opening svg { width: 100%; display: block; margin: 10px auto 16px; }
+#opening p { margin: 0; text-wrap: balance; }
+#opening .status { font-size: clamp(23px,4vw,30px); color: #2b4a69; }
+#opening a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; color: #664829;
+    text-underline-offset: 4px; padding: 0 12px; font-size: 19px; }
+#opening a:focus-visible { outline: 3px dashed #994321; outline-offset: 3px; }
+#opening .retry { color: #322c23; background: #f9df72; border: 2px solid #55422c; padding: 0 25px; transform: rotate(-1deg);
+    font-size: 22px; border-radius: 4px 7px 3px 4px; text-decoration: none; box-shadow: 1px 3px #68492044; }
+#opening nav { display: flex; flex-wrap: wrap; gap: 6px 15px; justify-content: center; align-items: center; margin-top: 12px; }
+#opening .road { animation: travel 2.8s linear infinite; }
+@keyframes travel { to { stroke-dashoffset: -40; } }
+@media (prefers-reduced-motion: reduce) { #opening .road { animation: none; } }
+@media (max-height: 500px) {
+    #opening .leaf { padding-block: 14px 8px; }
+    #opening h1 { width: min(65%, 86vh); }
+    #opening svg { width: auto; max-width: 100%; height: 25vh; margin-block: 2px; }
+    #opening nav { margin-top: 5px; }
+    #opening .status { font-size: 22px; }
+}
+@media (max-height: 350px) {
+    #opening svg { height: 17vh; }
+    #opening h1 { width: min(60%, 76vh); }
+}
+</style>
+</head>
+<body>
+<main id="opening">
+<article><div class="leaf">
+    <h1><img src="assets/ui-title.webp" alt="Sköldhästen"></h1>
+    <!-- Follow the same dashed trail from the coast through the trees to the stars. -->
+    <svg viewBox="0 0 540 138" aria-hidden="true" fill="none" stroke="#433f36" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+            <pattern id="grain" width="7" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+                <path d="M1 0v7m4-4v8" stroke="#fffbea" stroke-width="1.5" opacity=".4"/>
+            </pattern>
+            <g id="fir" fill="#70a354">
+                <path d="m-4-16-2 23 10 1-1-24" fill="#b4723a"/>
+                <path id="pine" d="M0-78-17-46l9-2-16 24 11-2-16 21 24-4L26-5 12-28l10 3L7-49l8 3Z"/>
+                <use href="#pine" fill="url(#grain)" stroke="none"/>
+                <path d="m-9-33 10-11 9 10M1-60 0-13" stroke="#39633b" stroke-width="2"/>
+            </g>
+            <path id="star" d="m0-16 5 10 12 1-9 9 2 12-10-6-11 4 2-11-8-7 12-2Z"/>
+        </defs>
+        <path class="road" d="M89 95C159 116 135 14 194 40S190 131 267 105 359 15 396 71 456 121 488 82" stroke="#a45730" stroke-width="4" stroke-dasharray="4 16"/>
+        <g transform="rotate(-3 72 77)">
+            <path d="M28 103Q45 80 61 88L72 81Q90 87 111 105" fill="#c7bc91"/>
+            <path d="M51 92 59 45l20 1 4 48Z" fill="#fffdf5"/>
+            <path d="m56 60 23-5 2 14-27 6Z" fill="#d9603d"/>
+            <path d="M61 93V80l8-2 2 15M62 43V31l14-1 1 14" fill="#f3c94d"/>
+            <path d="m54 45 29 1M56 31l12-12 13 12Z" fill="#c94b34"/>
+            <path d="m85 32 18-6M86 39l14 3" stroke="#e8a534"/>
+            <path d="M17 53q6-5 11 2 3-9 11-6M94 14q4-6 10 0 1-8 9-7"/>
+            <path d="M12 101q16 12 34 0 15 12 32 1 15 13 34 2M29 115q10 8 24-1 13 9 26 0" stroke="#3982ae" stroke-width="4"/>
+        </g>
+        <path d="M202 113q49-19 108-3l11 8-121 2" fill="#94b764" stroke="#658345"/>
+        <use href="#fir" transform="translate(224 101) scale(.8)"/>
+        <use href="#fir" transform="translate(284 94) rotate(7) scale(.74)"/>
+        <use href="#fir" transform="translate(253 103) rotate(-5) scale(1.15)"/>
+        <path d="M441 15Q390 35 419 82 448 111 480 78 429 83 441 15Z" fill="#f7cf4d"/>
+        <path d="M422 58q7 22 32 27" stroke="#e49a35" stroke-width="4"/>
+        <use href="#star" transform="translate(480 40) rotate(9) scale(1.35)" fill="#ffda59"/>
+        <use href="#star" transform="translate(514 76) scale(.74)" fill="#ebb252"/>
+        <use href="#star" transform="translate(400 22) rotate(-9) scale(.53)" fill="#efd07c"/>
+        <path d="M513 16v13m-7-7 14 1M397 93l-2 17m-7-10 15 2" stroke="#9878b0"/>
+    </svg>
+    <p class="status" role="status">Öppnar boken …</p>
+    <noscript><p>Slå på JavaScript för att spela.</p></noscript>
+    <nav>
+        <a class="retry" href="./" hidden>Ladda om sidan</a>
+        <a href="../">Tillbaka till biljetten</a>
+    </nav>
+</div></article>
+</main>
+<script type="module">
+// Keep this fallback independent of the module tree. A new document retries
+// failed module imports, even on browsers that cache their rejection.
+const cover = document.getElementById('opening');
+const status = cover.querySelector('.status');
+const retry = cover.querySelector('.retry');
+function transition(phase) {
+    cover.hidden = phase === 'ready';
+    const failed = phase === 'error';
+    retry.hidden = !failed;
+    status.textContent = failed ? 'Boken gick inte att öppna. Kontrollera uppkopplingen och försök igen.' : 'Öppnar boken …';
+    if (failed) retry.focus({ preventScroll: true });
+}
+const style = new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'skoldhast.css';
+    link.onload = resolve;
+    link.onerror = reject;
+    document.head.append(link);
+});
+try {
+    const [{ createGame }] = await Promise.all([import('./src/launcher.mjs'), style]);
+    const game = createGame({
+        host: document.body, assetBase: './', preview: [],
+        onTransition: transition, onClose: () => location.replace('../')
+    });
+    await game.open();
+} catch {
+    transition('error');
+}
+</script>
+</body>
+</html>

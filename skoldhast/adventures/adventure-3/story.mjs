@@ -21,7 +21,7 @@
 import { HL } from '../../src/sim.mjs';
 import { STORY, HINTS, OWN_HINTS, GOALS, POINT, CLUES, CLUE_ORDER, FACTS, FACT_ORDER, POSTCARDS, CHATTER, BALK, WORDS } from './content/sv.mjs';
 import { LIGHT_TOTAL, LIGHTS_ON, LIGHT_IDS } from './content/world.mjs';
-import { lightsFound, lightFlag, collectLight, lightState, cometState, gapRunup } from './puzzles.mjs';
+import { lightsFound, lightFlag, collectLight, lightState, cometState, gapRunup, canReplayBelt, MAIL_DELAY } from './puzzles.mjs';
 
 const h = (v) => v * HL;
 
@@ -331,8 +331,10 @@ export function createStory(G, io) {
     function freeLight() {
         return (G.sceneDef.lights || []).find(l => !F.has(lightFlag(l.id)) && lightState(G, l).state === 'loose' && (l.how !== 'touch' || l.id === 'l1' && G.areas.has('deep'))) || null;
     }
+    // The box is empty before the second speech bubble. Even a journal opened with J must let her introduce herself.
+    const introducingNova = () => F.has('box_landed') && !done('breakfast');
     function nextHint() {
-        if (F.has('ended')) return { puzzle: null, text: null };
+        if (F.has('ended') || introducingNova() || current?.id === 'finale') return { puzzle: null, text: null };
         if (!F.has('breakfast')) return ladder('m1');
         const fl = freeLight();
         const pz = activePuzzle();
@@ -385,7 +387,7 @@ export function createStory(G, io) {
         if (who === 'klo' && F.has('ended') && !done('measureEnd')) return beat('measureEnd', () => say(STORY.measureEnd));
         if (who === 'sudd') return beat('suddTalk', () => say([['sudd', STORY.suddTalk[chatter.sudd++ % STORY.suddTalk.length]]]), { once: false });
         // S2: at the belt, talking to Nova blinks the order again (before her claw would point at the belt's light)
-        if (who === 'nova' && G.sceneId === 'stjarn' && G.areas.has('belt') && !F.has('belt_lit') && !F.has('ended')) {
+        if (who === 'nova' && canReplayBelt(G)) {
             return beat('talk', async () => {
                 await say([STORY.belt[2]]);
                 await fx('beltBlink', { lesson: true });
@@ -407,7 +409,7 @@ export function createStory(G, io) {
 
     function objective() {
         const n = lightsFound(G);
-        if (!F.has('b:arrive')) return null;
+        if (!F.has('b:arrive') || introducingNova() || current?.id === 'finale') return null;
         // on Kometens svans there is no rocket: the way home is the jump Nova catches
         if (F.has('ended')) return { id: 'free', text: GOALS.free, why: G.sceneId === 'vinter' ? GOALS.freeVinter : GOALS.freeWhy };
         if (!F.has('breakfast')) return { id: 'breakfast', text: GOALS.breakfast, why: GOALS.breakfastWhy };
@@ -457,11 +459,11 @@ export function createStory(G, io) {
         return {
             objective: objective(), lights: lightsFound(G), total: LIGHT_TOTAL, ended: F.has('ended'),
             kupa: LIGHT_IDS.map(id => F.has(lightFlag(id)) && !home),
-            constellation: F.has('constellation'),
+            lightsHome: home, gold: F.has('gold'), joinedStars: G.puz.joinedStars ?? 0, constellation: F.has('constellation'),
             hypotheses: hyp(), answered: F.has('clue_sudd'),
             clues: CLUE_ORDER.filter(id => F.has('clue_' + id)).map(id => ({ id, text: CLUES[id] })),
             facts: FACT_ORDER.filter(id => F.has(FACT_AT[id])).map(id => ({ id, text: FACTS[id] })),
-            places: places(), ringo: F.has('b:ringo'), milky: F.has('ride_done'), team: { sudd: F.has('ended'), nova: F.has('breakfast') },
+            places: places(), ringo: F.has('b:ringo'), milky: F.has('ride_done'), team: { sudd: F.has('ended'), nova: done('breakfast') },
             // rubbed: written before Suddet took the notes (a save from before rub_ flags: all of them)
             measures: MEASURES.filter(m => F.has(m.flag)).map(m => ({ id: m.id, kind: m.kind,
                 rubbed: MEASURES.some(x => F.has('rub_' + x.id)) ? F.has('rub_' + m.id) : true })),
@@ -695,8 +697,8 @@ export function createStory(G, io) {
             G.moon = { bites: 3, lit: 0.18, drain: 1 };
             mood('angry');
             await say(STORY.drain);
-            clue('sudd');
             await say(STORY.sudd2);
+            clue('sudd');
             await fx('notesRub', {});
             // the measurements on the page now are the ones rubbed out; those written after it are in pencil again
             for (const m of MEASURES) if (F.has(m.flag)) G.flag('rub_' + m.id);
@@ -807,8 +809,9 @@ export function createStory(G, io) {
                 G.flag('gold');
             }
             if (!F.has('constellation')) {
-                await say(STORY.constellation);
+                if (!G.puz.joinedStars) await say(STORY.constellation);
                 await fx('constellationDraw', {});
+                G.puz.joinedStars = 0;
                 G.flag('constellation');
                 io.save?.();
             }
@@ -859,14 +862,19 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     // after the story: the eight secrets (section 15)
     // --------------------------------------------------------------------------
-    let stillT = 0, gallopT = 0, answerAt = null;
+    let stillT = 0, gallopT = 0;
     function afterStory(dt) {
         if (!F.has('ended') || current?.id === 'finale') return;
         const p = G.player, still = p.mode === 'ground' && Math.abs(p.vx) < 15 && !G.busy && !current;
         stillT = still ? stillT + dt : 0;
         // Tukankrabban's answer, a little while into free play
-        if (answerAt === null) answerAt = G.time + 50;
-        if (G.time > answerAt && !F.has('card_answer')) { G.flag('card_answer'); G.emit('clue', { id: 'answer' }); }
+        if (!F.has('card_answer')) G.puz.mailWait = Math.min(MAIL_DELAY, G.puz.mailWait + dt);
+        if (G.puz.mailWait >= MAIL_DELAY && !G.busy && !current && !queue.length && !ui().dialogueOpen?.()) {
+            G.puz.mailWait = 0;
+            G.flag('card_answer'); // Like Klo's other postcards, this pulses the book and plays the pencil once.
+            ui().toast?.(WORDS.postArrived, 5000);
+            io.save?.();
+        }
         if (G.sceneId === 'mane' && G.areas.has('view') && stillT > 2.5 && !F.has('s:earthrise')) { G.flag('s:earthrise'); fx('earthrise', {}); }
         const s = G.actors.sudd;
         if (G.sceneId === 'mane' && s?.visible && Math.abs(p.x - s.x) < 1.6 * HL && stillT > 2.5 && !F.has('s:suddStar')) { G.flag('s:suddStar'); fx('suddStar', {}); }
@@ -1009,6 +1017,7 @@ export function createStory(G, io) {
         G.on('ink', (e) => { if (e.id === 'wagonLine') { const n = G.sceneDef.dashed?.find(d => d.id === 'wagonLine')?.stars?.length || 7; const k = Math.floor(e.t * n + 0.001); if (k > (G.puz.wagonStar || 0)) { G.puz.wagonStar = k; G.emit('wagonStar', { n: k }); thinkOnce('wagonStar', STORY.wagonStar); } } }),
         G.on('beltOne', ({ n }) => { if (n === 1) thinkOnce('beltOne', STORY.beltOne); }),
         G.on('beltWrong', () => {
+            G.lastTalk = null;
             think(STORY.beltWrong, { gap: 2 });
             if (++beltMisses % 3 === 0) remark(STORY.beltWrongNova);
             fx('beltBlink', {});
@@ -1064,6 +1073,7 @@ export function createStory(G, io) {
             await say(STORY.wagonDone);
             await fx('wagonRide', {});
             G.goto('stjarn', 'beltRock');
+            G.lastTalk = null;
             G.setCheckpoint('belt');
             setupActors();
             await fx('fadeIn', {});

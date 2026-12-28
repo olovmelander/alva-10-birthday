@@ -257,6 +257,12 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 @keyframes sk-edge-call { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 .sk-ui.less-motion .sk-speaking-edge.on .sk-edge-face { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sk-speaking-edge.on .sk-edge-face { animation: none; } }
+/* In portrait even a short name can cover the egg or star counter. Leave a row for the tab. */
+@media (max-width: 560px) and (orientation: portrait) {
+    .sk-ui:is(.a2, .a3):not(.table-mode):not(.a3-finale) .sk-hud:not(.off) ~ .sk-dialogue {
+        top: calc(max(14px, env(safe-area-inset-top)) + 86px);
+    }
+}
 /* on a phone the tab starts right of the journal button, which it would otherwise touch */
 @media (max-width: 560px) { .sk-dlg-name { left: 52px; }
     /* the name tab lands on the dimmed "Ropa på Klo" button: it is not usable while someone speaks anyway */
@@ -266,7 +272,7 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-dialogue.who-alva .sk-dlg-name, .sk-dialogue.who-mira .sk-dlg-name { --tab: var(--sk-leaf); --tab-ink: var(--sk-green-dark); }
 .sk-dialogue.who-horse .sk-dlg-name { --tab: #f2a24a; --tab-ink: var(--sk-rust); }
 .sk-dialogue.who-signe .sk-dlg-name { --tab: #b9d38c; --tab-ink: var(--sk-green-dark); }
-.sk-dlg-text { font-size: calc(22px * var(--fz)); line-height: 1.28; }
+.sk-dlg-text { font-size: calc(22px * var(--fz)); line-height: 1.28; overflow-wrap: anywhere; }
 .sk-dialogue.who-note { transform: translate(-50%, 0) rotate(-1deg);
     background: repeating-linear-gradient(transparent 0 27px, var(--sk-rule) 27px 28px) 0 13px / 100% calc(100% - 20px) no-repeat, var(--sk-paper) #fbf8f1; background-size: auto, 256px; }
 .sk-dialogue.who-note .sk-dlg-text { font-size: calc(23px * var(--fz)); letter-spacing: 0.02em; color: var(--sk-navy); }
@@ -380,6 +386,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-pause-goal { font-size: calc(17px * var(--fz)); line-height: 1.05; color: var(--sk-navy); text-wrap: balance; }
 .sk-pause:not(.sk-ask) .sk-pbtn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 3px 8px; }
 .sk-pause .sk-pbtn .sk-ic { width: 28px; height: 28px; transform: rotate(-5deg); pointer-events: none; }
+.sk-pause .sk-save-warning { color: var(--sk-rust); text-decoration: underline wavy #dc933a; text-underline-offset: 4px; }
+.sk-save-check .sk-ask-q { font-size: calc(20px * var(--fz)); }
 .sk-pause .sk-pbtn.primary { font-size: calc(25px * var(--fz)); min-height: 60px; }
 .sk-pause .sk-pause-help { background-color: #fff3da; }
 .sk-pause .sk-pause-settings { background-color: #e6f3fb; }
@@ -874,6 +882,9 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     .sk-card > .sk-pbtn, .sk-btn-row > .sk-pbtn { min-height: 48px; }
     .sk-sheet-pause { width: min(548px, 100%); }
     .sk-pause:not(.sk-ask) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .sk-pause.sk-save-check { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .sk-save-check > :is(h2, p) { grid-column: 1 / -1; }
+    .sk-save-check > .sk-pbtn { padding: 2px 6px; font-size: calc(20px * var(--fz)); }
     .sk-pause .sk-pause-head, .sk-pause .primary, .sk-pause .sk-pause-settings + .quiet { grid-column: 1 / -1; }
     .sk-pause .sk-pause-head { margin: 0 0 6px; }
     .sk-pause .sk-pause-head h2 { min-height: 0; margin: 0; }
@@ -1284,6 +1295,14 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-draw-pencils .sk-draw-pencil:focus-visible { outline: 3px solid #bf8736; outline-offset: 2px; }
 .sk-draw-progress { display: inline-block; min-width: 128px; margin-top: 6px; padding: 2px 12px; border: 1px solid #b8bea8;
     border-radius: 12px; font-size: 16px; line-height: 1.2; background: linear-gradient(90deg, #dbe5cc calc(var(--draw-progress, 0) * 100%), #f4f0e4 0); }
+.sk-draw.numbered .sk-draw-progress { font-size: calc(17px * var(--fz)); border-color: #b28a44;
+    background: linear-gradient(90deg, #ffdb70 calc(var(--draw-progress, 0) * 100%), #fff7db 0); }
+.sk-draw.numbered .sk-draw-progress::before { content: '★'; display: inline-block; font: 15px/1 sans-serif; color: #694416;
+    transform: rotate(-10deg); margin-right: 6px; }
+@media (orientation: landscape) and (max-height: 360px) {
+    .sk-draw.numbered .sk-draw-hint { display: inline; margin-right: 10px; }
+    .sk-draw.numbered .sk-draw-progress { min-width: 0; margin-top: 3px; }
+}
 .sk-draw-actions { position: absolute; z-index: 2; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
     width: min(490px, calc(100% - 28px)); display: flex; justify-content: center; gap: 9px; }
 .sk-draw-actions button { flex: 1; min-height: 48px; min-width: 0; max-width: 180px; margin: 0; padding: 8px 10px;
@@ -1320,6 +1339,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-context-meter::-moz-progress-bar { background: var(--sk-meter); }
 .sk-context-guide[hidden], .sk-context-guide [hidden] { display: none !important; }
 .sk-guide:has(.sk-tip.on) .sk-context-guide { visibility: hidden; }
+/* These messages share the same space. Finish the outgoing one when the instruction returns. */
+.sk-guide:has(.sk-context-guide:not([hidden])) :is(.sk-hintbubble, .sk-tip):not(.on) { transition: none; }
 .big-text .sk-context-guide { font-size: 20px; }
 .big-text .sk-context-control { font-size: 17px; }
 @media (orientation: landscape) {
@@ -1327,7 +1348,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
         bottom: calc(max(18px, env(safe-area-inset-bottom)) + 188px); width: min(276px, calc(100% - 36px)); }
 }
 
-.sk-guide:has(.sk-hintbubble.on) .sk-context-guide, .sk-ui:has(.sk-toast.on) .sk-context-guide { visibility: hidden; }
+/* The note stays on the page during its fade. Keep the guidance out of its way until it leaves. */
+.sk-guide:has(.sk-hintbubble.on) .sk-context-guide, .sk-ui:has(.sk-toast) .sk-context-guide { visibility: hidden; }
 
 @media (orientation: landscape) {
     .sk-context-guide[data-side="left"] { left: max(18px, env(safe-area-inset-left)); right: auto; }
@@ -1355,6 +1377,44 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 }
 @media (max-width: 340px) {
     .sk-mapbook-piece { flex-direction: row; justify-content: flex-start; gap: 10px; padding-inline: 10px; }
+}
+
+/* On a small phone the next step takes the goal note's place while help is open.
+   The journal, Klo and pause must remain reachable, even with large type. */
+@media (orientation: portrait) and (max-height: 680px), (orientation: landscape) and (max-height: 450px) {
+    .sk-has-klo-ui .sk-guide:has(.sk-context-guide:not([hidden])) .sk-goal { display: none; }
+    .sk-has-klo-ui .sk-context-guide { top: max(76px, calc(env(safe-area-inset-top) + 66px)); bottom: auto; }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+    .sk-has-klo-ui .sk-context-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 6px 9px; line-height: 1.12; }
+    .sk-has-klo-ui .sk-context-text { width: 100%; }
+    .sk-has-klo-ui .sk-context-progress { flex: 1 1 144px; gap: 5px; font-size: calc(15px * var(--fz)); }
+    .sk-has-klo-ui .sk-context-progress, .sk-has-klo-ui .sk-context-control { margin: 0; }
+    .sk-has-klo-ui .sk-context-meter { width: 42px; }
+    .sk-has-klo-ui .sk-context-guide .sk-help-dismiss { margin: 0 0 -4px; }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+    .sk-has-klo-ui .sk-context-guide {
+        --clear-left: var(--sk-klo-clearance, 224px);
+        --clear-right: calc(max(14px, env(safe-area-inset-right)) + 94px);
+        top: max(8px, env(safe-area-inset-top)); right: var(--clear-right);
+        width: min(460px, calc(100% - var(--clear-left) - var(--clear-right)));
+        padding: 6px 10px; line-height: 1.12;
+    }
+    .sk-has-klo-ui .sk-context-guide[data-side="left"] { left: var(--clear-left); right: auto; }
+    .sk-has-klo-ui .sk-context-progress { margin-top: 3px; }
+    .sk-has-klo-ui .sk-context-guide:has(.sk-help-dismiss:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .sk-has-klo-ui .sk-context-text { grid-column: 1 / -1; }
+    .sk-has-klo-ui .sk-context-guide .sk-help-dismiss { grid-column: 2; grid-row: 2 / span 2; margin: 0 -4px -4px 4px; }
+}
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 700px) {
+    .sk-has-klo-ui .sk-context-guide { width: min(31%, 290px); }
+    .sk-has-klo-ui .sk-context-guide[data-side="left"] {
+        left: max(16px, env(safe-area-inset-left)); top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    }
+}
+@media (orientation: landscape) and (max-width: 650px) {
+    .sk-has-klo-ui:has(.sk-context-guide:not([hidden])) .sk-klo-claw { display: none; }
 }
 
 /* Klo's field notebook: a small page in the world, with the performance left visible. */

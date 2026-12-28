@@ -52,6 +52,10 @@ export const UI = {
     retry: 'Försök igen', reload: 'Ladda om sidan', cancel: 'Avbryt',
     noWebgl: 'Den här webbläsaren kan tyvärr inte visa spelet.',
     noSave: 'Spelet kan inte sparas i den här webbläsaren – men du kan spela ändå.',
+    saveFailed: 'Det gick inte att spara. Låt sidan vara öppen så länge du spelar.',
+    unsaved: 'Inte sparat', savedAgain: 'Nu är spelet sparat igen.',
+    leaveUnsaved: 'Dina senaste steg kan försvinna om du lämnar spelet nu.',
+    retrySave: 'Försök spara igen', leaveAnyway: 'Lämna ändå',
     badSave: 'Det sparade spelet gick inte att läsa.', startOver: 'Börja om från början',
     confirmRestart: 'Vill du börja om det här äventyret? Du börjar från början här. Andra äventyr och det du har låst upp finns kvar.',
     yes: 'Ja', no: 'Nej',
@@ -409,7 +413,7 @@ export const BALK = {
 // Hints (plan §4.4): the margin note (level 2) is Klo's pencil note; level 3 is a sketch caption.
 // ---------------------------------------------------------------------------
 export const HINTS = {
-    explore: { q: 'Vad vill Klo?', note: 'Klo har ett stoppur. Visa hur fort du kan springa – galoppera förbi honom!', sketch: 'Håll spaken ända ut (eller pilen inne) i några sekunder nära Klo.' },
+    explore: { q: 'Vad vill Klo?', note: 'Klo har ett stoppur. Visa hur fort du kan springa – galoppera förbi honom!', sketch: 'Ta sats och galoppera förbi Klo.' },
     hide: { q: 'Hur får man en blyg krabba att komma fram?', note: 'Blyga djur kommer fram när ingen syns. Göm dig nära hålet!', sketch: 'Stå still nära hålet och tryck Göm dig.' },
     pool: { q: 'Hur kommer vi under den stillastående vågen?', note: 'Pölen kan visa sidan utan vecket. Göm dig, så blir vattnet så blankt att du ser vägen.', sketch: 'Gå fram till pölen och göm dig. Stanna gömd tills spegelbilden syns.' },
     p2: { q: 'Vad skiljer spegelbilden från stranden?', note: 'I spegelbilden ligger stenen mitt framför valvet, och plankan vid pölen är hel.', sketch: 'Ställ dig till vänster om stenen och tryck Knuffa tills den ligger mitt framför valvet. Galoppera sedan över den streckade plankan.' },
@@ -417,9 +421,9 @@ export const HINTS = {
     p1Map: { q: 'Hur hittar vi kartbiten på land?', note: 'Biten flög över Stäppen. Streckbron är bruten, men hovarna kan laga den i full galopp.', sketch: 'Ta sats på plankorna till höger om bron och galoppera hela vägen åt vänster.' },
     p3: { q: 'Hur kommer vi uppför den vikta stigen?', note: 'Ett fjun kan slå rot i tuvan vid kanten. Rötterna växer under den vikta stigbiten och vecklar ut den.', sketch: 'Ta sats på slätten och galoppera åt vänster förbi backsippan. Följ fjunet till tuvan och vänta tills stigen vecklas ut.' },
     p3Map: { q: 'Hur når vi utsikten över Stäppen?', note: 'Vi behöver komma upp för att spana efter kartbiten. Fjunets rötter kan veckla ut stigen vid branten.', sketch: 'Ta sats på slätten och galoppera åt vänster förbi backsippan. Följ fjunet till tuvan och vänta tills stigen vecklas ut.' },
-    p3b: { q: 'Vad håller nästa stigbit fast?', note: 'En sten klämmer fast gräskanten. Här behövs både ett fjun i tuvan och plats för rötterna att växa.', sketch: 'Knuffa stenen bort från den vikta kanten. Galoppera förbi backsippan om tuvan fortfarande väntar på ett fjun.' },
-    p3bMap: { q: 'Hur öppnar vi nästa del av vägen upp?', note: 'Stenen håller stigbiten nere. När stenen är undan kan fjunets rötter veckla ut den.', sketch: 'Knuffa stenen bort från den vikta kanten. Galoppera förbi backsippan om tuvan fortfarande väntar på ett fjun.' },
-    p3Pin: { q: 'Vad håller nästa stigbit fast?', note: 'Stenen klämmer fast kanten. Den går att flytta längs avsatsen.', sketch: 'Gå fram till stenen från sidan och välj Knuffa tills den ligger bredvid stigbiten.' },
+    p3b: { q: 'Vad håller fast nästa stigbit?', note: 'En sten klämmer fast gräskanten. Här behövs både ett fjun i tuvan och plats för rötterna att växa.', sketch: 'Ställ dig till vänster om stenen och knuffa den åt höger. Galoppera förbi backsippan om tuvan fortfarande väntar på ett fjun.' },
+    p3bMap: { q: 'Hur öppnar vi nästa del av vägen upp?', note: 'Stenen håller stigbiten nere. När stenen är undan kan fjunets rötter veckla ut den.', sketch: 'Ställ dig till vänster om stenen och knuffa den åt höger. Galoppera förbi backsippan om tuvan fortfarande väntar på ett fjun.' },
+    p3Pin: { q: 'Vad håller fast nästa stigbit?', note: 'Stenen klämmer fast kanten. Den går att flytta längs avsatsen.', sketch: 'Ställ dig till vänster om stenen, vänd dig åt höger och välj Knuffa. En knuff räcker.' },
     p3SecondSeed: { q: 'Hur får vi rötter till nästa stigbit?', note: 'Tuvan väntar på ett fjun. När rötterna har växt och stenen är undan kan stigen vecklas ut.', sketch: 'Ta sats på avsatsen och galoppera åt vänster förbi backsippan mot tuvan.' },
     p3Upper: { q: 'Hur får vi fjun till den sista stigbiten?', note: 'Nästa backsippa står en avsats upp. Du behöver fart redan när du börjar klättra mot blomman.', sketch: 'Ta sats på avsatsen nedanför. Galoppera åt vänster uppför den öppnade stigen och förbi backsippan där uppe.' },
     p3Ledge: { q: 'Vart leder den öppnade stigen?', note: 'Alla tre stigbitar ligger på plats. Nu kan du gå upp till utsikten.', sketch: 'Följ stigen hela vägen upp till Klo på den översta avsatsen.' },
@@ -463,7 +467,7 @@ export const GOALS = {
     p3Map: (n) => `Veckla ut stigen – nå utsikten och spana efter kartbiten. (${n}/3)`,
     p3b: (n) => `Befria nästa stigbit från stenen. (${n}/3)`,
     p3bMap: (n) => `Öppna nästa stigbit på vägen till utsikten. (${n}/3)`,
-    p3Pin: 'Knuffa undan stenen som håller stigbiten fast.',
+    p3Pin: 'Knuffa undan stenen som håller fast stigbiten.',
     p3SecondSeed: 'Bär ett fjun till nästa tuva med galoppvinden.',
     p3Upper: 'Klättra upp till nästa backsippa och få fart förbi den.',
     p3Ledge: 'Stigen är öppen – följ den till utsikten!',
@@ -610,7 +614,7 @@ export const GUIDANCE = {
         emergeHold: { touch: 'Släpp Göm dig eller tryck Kom fram.', keys: 'Släpp göm-tangenten eller tryck mellanslag.', pad: 'Släpp B eller tryck A.' },
         stay: { touch: 'Stanna gömd.', keys: 'Stanna gömd.', pad: 'Stanna gömd.' },
         move: { touch: 'Styr med spaken.', keys: 'Styr med ← → eller A/D.', keysWater: 'Simma med piltangenterna eller W A S D.', pad: 'Styr med spaken.' },
-        follow: 'Håll fingret dit du vill gå.',
+        follow: 'Håll fingret där du vill att sköldhästen ska gå.',
         gallop: { touch: 'Dra spaken ända ut.', keys: 'Håll pilen inne för full galopp.', pad: 'Tryck spaken ända ut.' },
         followGallop: 'Håll fingret långt framför sköldhästen.',
         act: { touch: 'Tryck på knappen ovanför Hoppa.', keys: 'Tryck E.', pad: 'Tryck X.' },
@@ -652,8 +656,9 @@ export const GUIDANCE = {
         ramp: 'Galoppera åt vänster förbi backsippan. Följ fjunet till tuvan vid vikningen.',
         rampWait: 'Fjunet är på väg! Låt det slå rot och veckla ut stigbiten.',
         waveLedge: 'Stigen är öppen! Följ den upp till den översta avsatsen.',
-        p3PinApproach: 'Gå fram till stenen som ligger på den vikta gräskanten.',
-        p3PinPush: 'Knuffa stenen tills den ligger bredvid den vikta kanten.',
+        p3PinApproach: 'Ställ dig till vänster om stenen och vänd dig åt höger.',
+        p3PinPush: 'Knuffa stenen åt höger. En knuff räcker.',
+        p3PinMoving: 'Nu rullar stenen undan!',
         p3SecondSeed: 'Ta sats på avsatsen och galoppera åt vänster förbi backsippan.',
         p3UpperRunup: 'Ta sats till höger på avsatsen nedanför den översta backsippan.',
         p3SeedRunup: 'Gå en bit åt höger för att ta sats. Vänd sedan och galoppera förbi backsippan åt vänster.',
@@ -731,9 +736,20 @@ export const JOURNAL = {
         djup: 'Djupmätaren: djupare än alla hästar.',
         gom: 'Gömleken: fiskarna trodde att det var en sten.',
         gnagg: 'Gnäggtestet: ”gnägg” på land, ”blubb” under vatten.',
-        sprang: 'Språnglängden: fem hästlängder. Rekord för sköldpaddor – och för krabbor.',
+        sprang: 'Fem hästlängder! Rekord för sköldpaddor – och för krabbor.',
         smak: 'Smaktestet: äter både gräs och kelp.',
         eko: 'Ekotestet: Vattenporten gnäggar tillbaka – två gånger.'
+    },
+    // A passing note fits in a toast. The journal keeps the whole observation and the signed slips.
+    clueToast: {
+        map_corner: 'När Klo vek kartan följde stranden med!',
+        note1: 'Kartväktaren har lämnat en lapp vid Streckbron.',
+        wave_marks: 'Snäckor här uppe på berget? Hur kom havet hit?',
+        reflection: 'I pölen syns Vattenporten som den såg ut före vecket.',
+        lighthouse: 'Pappersfyren lyser bara i spegelbilden!',
+        mark_land: 'Ett språng över klyftan och kartbiten är vår!',
+        mark_sea: 'Skalet pressade vecket platt. Upp flöt kartbiten!',
+        kv_why: 'Kartväktaren vek undan havet för att skydda papperet.'
     },
     clueText: {
         map_corner: 'En kartbit med namnet Kartväktaren – en av lapparna som flög när sidan veks. Samma rosa snäcka finns på kartan och stranden. När Klo vek kartan följde stranden med. Båda blev platta när han vecklade ut den.',
@@ -741,19 +757,19 @@ export const JOURNAL = {
         wave_marks: 'Vågmärken och snäckor finns på berget högt över stranden. Hur hamnade havets spår där? Stigen fortsätter över Galoppbacken mot Klippudden.',
         reflection: 'I stilla vatten syns sidan utan vecket. Där står Vattenporten öppen med stenen mitt framför, och plankan vid pölen är hel.',
         fold: 'Ett veck genom havet – rakt som en linjal.',
-        figure: 'Någon smal, av papper, med en linjal. Han skyndade sig bort från vattnet.',
+        figure: 'En smal pappersfigur med linjal skyndade sig bort från vattnet.',
         glimpse: 'Det finns fler sköldhästar!',
-        lighthouse: 'Vi såg Pappersfyren och dess spegelbild. Bara spegelbilden lyste; den riktiga fyrens luckor var stängda.',
+        lighthouse: 'I spegelbilden lyste Pappersfyren. På land var luckorna stängda.',
         note2: 'En lapp i en flaska i djupet: ”Snälla, rör inte strecken. Det är för teckningens skull. /Kartväktaren” Han skyddar lappen från vattnet.',
         mark_land: 'Kartbiten från land låg på Klippudden. Ett långt språng tog oss över klyftan. Strecket på biten fortsätter fram till en riven kant.',
-        mark_sea: 'Kartbiten satt under havsbottnens veck i Kelphjärtat. Skalet pressade papperet platt och biten flöt upp i det lugna vattnet. Nu har vi hämtat den och kan laga kartans väg till Pappersfyren.',
-        torn_map: 'Kartbitarna passar ihop. Kartan rev sig där sidan veks – och bitarna flög åt alla håll.',
+        mark_sea: 'I Kelphjärtat satt kartbiten fast under ett veck i havsbottnen. När vi pressade vecket platt med skalet flöt biten upp. Då kunde vi fånga den.',
+        torn_map: 'Kartbitarna passar ihop. Kartan gick sönder precis där sidan veks. Då flög bitarna åt alla håll.',
         kv_why: 'Kartväktaren är av papper. Han trodde att vågen skulle blöta ner sidan så att den gick sönder. Därför vek han undan havet.',
         kv_map: 'På Kartväktarens karta finns bara LAND och HAV – ingen strand, och ingen sköldhäst.'
     },
     reports: {
         1: ['Vi vill få havet att plaska igen. Genom Vattenporten hittade vi vecket under vågen.', 'En pappersfigur med linjal skyndade bort från vattnet.', 'Skalet gjorde pölen blank. Spegelbilden visade hur stenen och plankan kunde öppna Vattenporten.', 'Nästa: undersöka kartans rivna kant och hitta vägen förbi vecket.'],
-        2: ['Språnget nådde kartbiten på land. Skalet pressade vecket platt och vi hämtade den fria biten i havet.', 'Vi satte ihop kartan. Då fortsatte strömmen in under vecket till Spegelviken!', 'Kartan rev sig där sidan veks. Figuren med linjalen gömmer sig i fyren.', 'Nästa: få kontakt med honom och ta reda på hur havet kan vecklas ut.']
+        2: ['Vi hoppade över klyftan till den ena kartbiten. Den andra flöt upp när vi pressade vecket platt med skalet.', 'Vi satte ihop kartan. Då fortsatte strömmen in under vecket till Spegelviken!', 'Kartan gick sönder precis där sidan veks. Figuren med linjalen gömmer sig i fyren.', 'Nästa: få kontakt med honom och ta reda på hur havet kan vecklas ut.']
     }
 };
 

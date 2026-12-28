@@ -6,10 +6,14 @@ section 17 (Äventyr 3's voices and the direction).
 
 ## Where things stand
 
+The [Swedish story review](dialogue-audit.md) counted 1,512 distinct speaker and text entries in `voiceScript()`.
+The first appearance of each entry accounts for 436 in the first adventure, 485 in the second and 591 in the third.
+The counts include optional conversations, hints and spoken captions. The production dates below refer to the original sessions.
+
 | Adventure | Lines | Recorded | Direction |
 | --- | --- | --- | --- |
 | Äventyr 1 and 2 | 921 | **Yes, every line again, acted** (12 November, night: "Spela in äventyr 1 och 2 med regi också"). The trial's 31 lines are Pappa's approved takes from round three. | Every line of dialogue with its own tags in `skoldhast/src/content/regi.mjs` and `skoldhast/adventures/adventure-2/content/regi.mjs`, the rest with its voice's default. |
-| Äventyr 3 | 578 (about 27,700 characters) | **Yes, every line, acted** (12 November, night: Pappa, "Spela in rösterna nu!", after the last playthrough). | Every story and table line with its own tags in `adventures/adventure-3/content/regi.mjs`, the rest with its voice's default. |
+| Äventyr 3 | 591 (27,885 characters) | **Yes, every line, acted** (12 November, night: Pappa, "Spela in rösterna nu!", after the last playthrough). | Every story and table line with its own tags in `adventures/adventure-3/content/regi.mjs`, the rest with its voice's default. |
 
 Every line of all three adventures is recorded with the direction it has now; `tests/skoldhast-regi.test.mjs` fails
 when a line's direction changes until it is recorded again (`--record --changed`).

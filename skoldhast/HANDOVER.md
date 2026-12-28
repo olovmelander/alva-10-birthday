@@ -1,3 +1,42 @@
+## Following the clues and coming back
+
+[Release checks](../docs/skoldhast/release-check.md) · [Portrait](../docs/skoldhast/shots/finish/390x844.webp) · [Landscape](../docs/skoldhast/shots/finish/844x390.webp) · [Desktop](../docs/skoldhast/shots/finish/1440x900.webp)
+
+- The folded path hint puts the player to the left of the stone and asks for one push. On a small screen the hint can borrow the goal’s space and follows the camera. In the cave a gold spark travels to the next plate. Steady rays take its place with reduced motion.
+- After a wrong step at Orion, **Visa igen** lets Nova show the sequence again. Each number disappears with its light. Suddet gets to say “Jag hjälper till” before the answer turns up in the notebook.
+- Numbered stars save as the finger reaches them. A rotation or lost focus releases held controls and preserves the lit stars. **Rita om** still starts over. Tukankrabban’s wait adds up across visits to free play. The envelope stays until the player sees the letter. Earlier saves with a delivered letter get one unread notice.
+- All 560 tests passed. Browser checks covered launching, both camera directions, touch, drawing, the puzzles, the letter and the packaged game. The 1,512 recording entries matched the originals and the text fit at five screen sizes with both type sizes. The gallery uses saved and staged scenes in Chromium.
+- Next, watch a first-time player on a physical phone. Can they find the next crystal, replay Orion and spot the envelope without help? No physical playtest took place.
+- Frågor till Pappa. No decision needed. This is a local review build.
+
+---
+
+## Swedish story and puzzle review
+
+[Chapter notes and first-play questions in Swedish](../docs/skoldhast/dialogue-audit.md) · [Portrait](../docs/skoldhast/shots/story/390x844.webp) · [Landscape](../docs/skoldhast/shots/story/844x390.webp) · [Desktop](../docs/skoldhast/shots/story/1440x900.webp)
+
+- The dialogue, direction, voices and Alva’s printed sentences are unchanged. The full list of 1,512 recording entries matched the list from `564d65d` exactly. Every local voice file decoded. There was no listening session for individual takes.
+- At the shore the gallop hint uses the chosen controls. Discoveries have complete short messages and keep their details in the book. Each map fragment tells only its part. In the forest, alternating Prata reaches both friends’ full lists, the last entry waits until the eggs hatch even with an older save, and the moon as a night light returns in the last adventure.
+- The notebook waits for Nova’s introduction and follows the lights from the dome to the unfinished drawing. A stamp opens Tukankrabban’s original reply after it arrives in free play. The game saves its arrival. Only the paper scrolls. A narrow portrait screen leaves space for the name tab below the counters, and the typesetter can break Nova’s long number at its natural boundaries.
+- All 558 tests passed. `node tests/browser/skoldhast-story.mjs` fits every recorded text to the paper card at five screen sizes in both text sizes. It checks the sky, delivery, page turns and focus. The dialogue, notebook, HUD, guided opening and release browser checks passed as well.
+- Next, watch a first play on a physical phone. Look for an independent second attempt at Orion, whether the player recognizes Suddet’s motive and whether they find the reply. Automated checks cannot judge those reactions. The reply still requires spending roughly 50 seconds in free play after the ending.
+- Frågor till Pappa. No decision needed. This is a local review build.
+
+---
+
+## Returning to the last star
+
+[Release checks and playtest plan](../docs/skoldhast/release-check.md) · [Phone portrait](../docs/skoldhast/shots/release/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/release/844x390.webp) · [Desktop](../docs/skoldhast/shots/release/1440x900.webp)
+
+- The new `skoldhast/` route opens the book directly with normal adventure unlocks. Its illustrated cover works independently of the game styles. A failed download offers another attempt and a link back to the ticket. The previous `dev/play.html` link also returns to the ticket on exit. A renderer retry stays in the requested adventure.
+- All three adventures warn when writing the profile or player index fails. The pause sheet offers to stay, retry or leave. Successful saves clear the warning. Closing a tab can still lose changes if storage is unavailable.
+- At the crater, a gold star replaces each numbered dot. A white ring identifies the next one. After each finished stroke the last adventure saves an optional `puz.joinedStars` count. Restoring a partial picture skips Alva’s introduction to that drawing. Redrawing clears the count. Completing it keeps the original story flag. The unlock rules, recorded dialogue and earlier saves stay intact.
+- All 553 tests passed. Chromium recovered from a blocked download, missing adventure stylesheet and full storage. It reopened the picture at nine stars after a reload and rotation, then saved the tenth. The ticket, old links, selector, migration, replay, drawing, pause and settings checks passed. The ticket still requests 131 files for first play, about 2.40 MB with the budget test’s compression estimate.
+- Next, try interruptions on physical phones and watch a first-time player at the bridge, Orion and the crater. The browser checks use simulated screen sizes. A stroke interrupted before the player lifts their finger may need to be repeated.
+- Frågor till Pappa. No decision needed for this local build. The live version is unchanged.
+
+---
+
 ## Reading the controls and the weather
 
 [Phone portrait](../docs/skoldhast/shots/interface/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/interface/844x390.webp) · [Desktop](../docs/skoldhast/shots/interface/1440x900.webp)

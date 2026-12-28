@@ -43,7 +43,7 @@ try {
             window.__contextSim = await import('/skoldhast/src/sim.mjs');
             d.G.story = null;
         });
-        await pg.waitForFunction(() => !document.querySelector('.sk-toast.on'), null, { timeout: 15000 });
+        await pg.waitForFunction(() => !document.querySelector('.sk-toast'), null, { timeout: 15000 });
         for (const name of ['klo-emerge', 'pool-ready', 'pool-working', 'pool-done', 'plate-working', 'plate-done', 'pipe-working', 'p8-land', 'p8-drift']) {
             const rec = await pg.evaluate(name => {
                 const d = window.__skoldhast.debug, { G, guide, view, story, app, ui } = d;
@@ -100,6 +100,16 @@ try {
             await pg.screenshot({path:path.join(out,`${name}-${size}.png`)});
             records.push({viewport:size,...rec,layout});
             if (name === 'klo-emerge') {
+                const fading = await pg.evaluate(() => {
+                    // Simulate the last 350 ms when the note has lost .on but is still fading.
+                    const note = document.createElement('div');
+                    note.className = 'sk-toast';
+                    document.querySelector('.sk-toasts').append(note);
+                    const visibility = getComputedStyle(document.querySelector('.sk-context-guide')).visibility;
+                    note.remove();
+                    return visibility;
+                });
+                assert.equal(fading, 'hidden', 'guidance waits for a fading discovery to leave');
                 const emerged = await pg.evaluate(() => {
                     const {G,story,guide}=window.__skoldhast.debug;G.player.hidden=false;G.player.hide=0;
                     const next=story.guidance();guide.context(next);

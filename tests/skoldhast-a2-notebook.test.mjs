@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRobot, HL } from './skoldhast-a2-robot.mjs';
-import { HINTS, NOTEBOOK, NEXT_EGG } from '../skoldhast/adventures/adventure-2/content/sv.mjs';
+import { HINTS, NOTEBOOK, NEXT_EGG, CHATTER } from '../skoldhast/adventures/adventure-2/content/sv.mjs';
 import { SECRETS, MEASURES } from '../skoldhast/adventures/adventure-2/story.mjs';
 
 function at(flags, scene, x, y = -0.6) {
@@ -154,4 +154,32 @@ test('Prata reaches both companions when they stand close: the nearer first, the
     // with only one of them near, it is always that one
     G.actors.tukan.x = G.player.x + 6 * HL; await R.hold(0.2);
     assert.equal(G.context?.who, 'klo');
+});
+
+test('a moonrise save, including an old one with the early clue, never spoils the hatching', () => {
+    const R = at(['b:arrive', 'b:firstEgg', 'cloud_met', 'eggs_in_nest', 'moon', 'clue_moon'], 'strand', 27);
+    const entries = () => R.story.notebook().clues.filter(c => c.id === 'moon');
+    assert.equal(entries().length, 0);
+    R.G.flag('alva_stars');
+    assert.equal(entries().length, 0);
+    R.G.flag('hatched');
+    assert.equal(entries().length, 1);
+});
+
+test('alternating Prata after the hatching gives each friend a whole turn through their jokes', async () => {
+    const R = at(['b:arrive', 'b:firstEgg', 'cloud_met', 'eggs_in_nest', 'moon', 'alva_stars', 'hatched', 'ended', 'b:finale', 'b:measureEnd'], 'strand', 27);
+    await R.settle();
+    const { G } = R;
+    for (const [who, dx] of [['klo', 1], ['tukan', 1.7]]) {
+        Object.assign(G.actors[who], { scene: 'strand', visible: true, x: G.player.x + dx * HL, y: G.player.y, follow: false });
+    }
+    for (let i = 0; i <= CHATTER.tukan.length; i++) {
+        for (const who of ['klo', 'tukan']) {
+            await R.hold(0.2);
+            assert.equal(G.context?.who, who);
+            await R.act(); await R.settle();
+            const last = R.log.filter(e => e.kind === 'say' && !e.remark).at(-1);
+            assert.deepEqual(last.lines, [[who, CHATTER[who][i % CHATTER[who].length]]]);
+        }
+    }
 });
