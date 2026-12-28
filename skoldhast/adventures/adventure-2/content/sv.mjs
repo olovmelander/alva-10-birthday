@@ -47,6 +47,12 @@ export const WORDS = {
     }
 };
 
+// Short, unvoiced labels on the goal note.
+export const FEEDBACK = {
+    drum: 'Hovslag', seeds: 'Blommorna öppnar sig', crystals: 'Kristaller', plate: 'Plattan sjunker',
+    lightning: 'Blixtbron lyser', sky: 'Nästa blixt', ball: 'Mot floden', glitter: 'Mot dammen'
+};
+
 export const CONTEXT = { dig: 'Gräv', push: 'Knuffa', give: 'Ge myntet', talk: 'Prata', pull: 'Dra i lianen' };
 
 // ---------------------------------------------------------------------------

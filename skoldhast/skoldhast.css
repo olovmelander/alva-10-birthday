@@ -172,6 +172,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     font-family: var(--sk-hand); font-size: calc(19px * var(--fz)); line-height: 1; padding: 6px; touch-action: none; }
 .sk-btn.sk-hop { right: 0; bottom: 0; width: 94px; height: 94px; font-size: calc(20px * var(--fz)); }
 .sk-btn.sk-act { right: 0; top: 0; }
+.sk-btn.sk-act[data-hold]::after { display: block; content: attr(data-hold); font-size: .78em; line-height: 1.1; color: #355a47; }
+.sk-btn.sk-act[data-hold].down { background-color: #e8f3d9; }
 .sk-btn.sk-hide { left: 0; bottom: 0; }
 .sk-btn:disabled { opacity: .42; cursor: default; }
 .sk-btn:focus-visible { outline: 3px solid #526c4b; outline-offset: 3px; }
@@ -893,6 +895,21 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
     background: rgba(214, 160, 80, 0.55); box-shadow: 0 1px 1px rgba(59,53,48,0.12); }
 .sk-goal::before { top: -9px; width: 56px; height: 17px; margin-left: -28px; background: var(--sk-tape) center / 100% 100% no-repeat; box-shadow: none; }
 .sk-goal.empty { display: none; }
+/* Pencil tallies share the tap target of the mission note and never intercept a press. */
+.sk-tally { width: 100%; display: flex; align-items: center; gap: .48em; color: #29544c;
+    font: 400 calc(15px * var(--fz, 1))/1.18 var(--sk-hand); padding-top: 2px; pointer-events: none; }
+.sk-tally[hidden] { display: none; }
+.sk-tally-ink { display: flex; min-width: 46px; flex: 1 1 80px; position: relative; }
+.sk-tally-ink:not(.marks) { height: 7px; background: #d3b87266; border-radius: 40% 4px 42% 3px; box-shadow: inset 0 0 0 1px #68532e66; }
+.sk-tally-stroke { display: block; width: 100%; transform-origin: left center; border-radius: 45% 3px 55% 3px;
+    background: repeating-linear-gradient(117deg, #296253, #296253 2px, #54917a 3px, #43806a 4px); }
+.sk-tally-ink.marks { flex-basis: 110px; gap: 1px; }
+.sk-tally-mark { flex: 0 1 18px; min-width: 0; }
+.sk-tally-mark:nth-child(even) { transform: rotate(6deg); }
+.sk-tally-mark svg { width: 100%; display: block; color: #418769; }
+.sk-tally-mark .fill { clip-path: inset(var(--blank, 100%) 0 0); }
+.sk-tally-count { font-variant-numeric: tabular-nums; }
+.sk-tally-count.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sk-ending { align-items: center; text-align: center; gap: 12px; }
 /* an ending card has its picture above the heading (the hoofprint, the eggs, the stars): the index card's red line ran
    through the picture, and the blue lines through the heading. Plain paper, and the red line under the heading. */

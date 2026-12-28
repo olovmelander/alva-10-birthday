@@ -27,7 +27,7 @@ import { createTable, createUserFlame, flamePoints, flameColor } from './table.m
 import { createPictures } from './pictures.mjs';
 import { WORDS } from './content/sv.mjs';
 import { CHECKPOINTS, LIGHT_TOTAL } from './content/world.mjs';
-import { travelPlaces } from './puzzles.mjs';
+import { createPuzzleState, puzzleFeedback, travelPlaces } from './puzzles.mjs';
 
 export const ADVENTURE_ID = 'adventure-3';
 const DEFAULT_SETTINGS = { help: 'ask', holdGallop: false, followFinger: false, holdToHide: false, bigText: false, lessMotion: false, music: 0.8, sfx: 0.9, voice: 1 };
@@ -292,6 +292,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
 
     function resetLogic() {
         G.flags.clear();
+        G.puz = createPuzzleState();
         ui.root.classList.remove('a3-finale');
         ui.setSuddEyes(false);
         G.frozen = null;
@@ -473,7 +474,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 const hideEdge = first && !blocked && (settings.holdToHide ? (edges.hide && !G.player.hidden) : edges.hide);
                 const hideRelease = !blocked && settings.holdToHide && !cont.hideHeld;
                 G.step({ x: cont.x, y: cont.y, hopHeld: cont.hopHeld, hop: first && !blocked && edges.hop,
-                    act: first && !blocked && edges.act, duck: first && !blocked && edges.duck,
+                    act: first && !blocked && edges.act, actHeld: !!cont.actHeld, duck: first && !blocked && edges.duck,
                     hide: hideEdge, hideRelease, tapHero: first && !blocked && (edges.tapHero || edges.neigh) });
                 first = false; acc -= STEP; steps++;
             }
@@ -487,15 +488,16 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             const snap = snapshot(G.player, acc / STEP, G.terrain, G.time);
             view.render(dt, snap);
             if (pictures.shown) pictures.tick(dt);
-            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide, G.context?.repeatPush);
             const free = !ui.dialogueOpen() && !ui.panelOpen() && !G.busy;
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && free && !story.running();
             const hs = promptable ? heroScreen() : null;
-            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
+            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, repeatPush: G.context.repeatPush, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
             ui.guide.show(free);
             const obj = story.objective();
             if (settings.help === 'guided' && story.activePuzzle()) ui.guide.goal(story.hint({ peek: true }).text, obj?.text);
             else ui.guide.goal(obj?.why || '', obj?.text || null);
+            ui.guide.feedback(free ? puzzleFeedback(G) : null);
             remind(free);
             ui.guide.update();
             // a light still flying to Nova's dome is counted when it lands there (view.mjs)

@@ -21,7 +21,7 @@
 import { HL } from '../../src/sim.mjs';
 import { STORY, HINTS, OWN_HINTS, GOALS, POINT, CLUES, CLUE_ORDER, FACTS, FACT_ORDER, POSTCARDS, CHATTER, BALK, WORDS } from './content/sv.mjs';
 import { LIGHT_TOTAL, LIGHTS_ON, LIGHT_IDS } from './content/world.mjs';
-import { lightsFound, lightFlag, collectLight, lightState, cometState } from './puzzles.mjs';
+import { lightsFound, lightFlag, collectLight, lightState, cometState, gapRunup } from './puzzles.mjs';
 
 const h = (v) => v * HL;
 
@@ -280,6 +280,22 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     function available(pz) { return !pz.needs || F.has(pz.needs); }
     function activePuzzle() {
+        if (F.has('ended')) return null;
+        const byId = id => PUZZLES.find(pz => pz.id === id);
+        if (gapRunup(G)) return byId('r5');
+        // The last pages have a single route. Backing up for a run-up can leave the
+        // area that started a puzzle. Klo should still know what comes next.
+        if (G.sceneId === 'vinter' && F.has('ride') && !F.has('caught')) return byId(F.has('ride_done') ? 'f1' : 'g1');
+        if (G.sceneId === 'sudd' && F.has('rocket_gone')) {
+            if (F.has('outline_gone')) return F.has('self_drawn') ? null : byId('v5');
+            if (F.has('bridge_crossed')) return byId('v4');
+            if (F.has('bridge_refused')) return byId('v3');
+            if (F.has('fogd3') || G.areas.has('lastBridge')) return byId('bridge');
+            if (!F.has('dent4')) return byId('v1');
+            const next = G.sceneDef.fogGroups.find(fg => !F.has(fg.id));
+            // Wait under the shell to reveal a line, then gallop to draw it.
+            return byId(next && !F.has(next.flag) ? 'v2' : 'v1');
+        }
         const open = PUZZLES.filter(pz => !pz.solved(F) && available(pz));
         return open.find(pz => pz.scene === G.sceneId && pz.areas.some(a => G.areas.has(a))) || null;
     }
@@ -319,8 +335,11 @@ export function createStory(G, io) {
         if (F.has('ended')) return { puzzle: null, text: null };
         if (!F.has('breakfast')) return ladder('m1');
         const fl = freeLight();
-        if (fl && (fl.how === 'belt' || fl.how === 'melt')) return { puzzle: 'pickup', level: 0, text: HINTS.pickup[0] };
         const pz = activePuzzle();
+        // An uncollected light on the other side of a page must not mask a local puzzle.
+        if (fl && (fl.how === 'belt' || fl.how === 'melt') && (!pz || pz.id === 's2' || pz.id === 'r3')) {
+            return { puzzle: 'pickup', level: 0, text: HINTS.pickup[0] };
+        }
         if (pz) return ladder(pz.hints || pz.id);
         const n = lightsFound(G);
         if (F.has('moon_whole')) return ladder('home');
@@ -367,8 +386,10 @@ export function createStory(G, io) {
         if (who === 'sudd') return beat('suddTalk', () => say([['sudd', STORY.suddTalk[chatter.sudd++ % STORY.suddTalk.length]]]), { once: false });
         // S2: at the belt, talking to Nova blinks the order again (before her claw would point at the belt's light)
         if (who === 'nova' && G.sceneId === 'stjarn' && G.areas.has('belt') && !F.has('belt_lit') && !F.has('ended')) {
-            fx('beltBlink', {});
-            return beat('talk', () => say([STORY.belt[2]]), { once: false });
+            return beat('talk', async () => {
+                await say([STORY.belt[2]]);
+                await fx('beltBlink', { lesson: true });
+            }, { once: false });
         }
         if (who === 'nova' && !F.has('ended')) {
             const pt = pointer();
@@ -1045,7 +1066,7 @@ export function createStory(G, io) {
             await fx('fadeIn', {});
             stage();
             await say(STORY.belt);
-            await fx('beltBlink', {});
+            await fx('beltBlink', { lesson: true });
         });
     }
     function bearWakes() {

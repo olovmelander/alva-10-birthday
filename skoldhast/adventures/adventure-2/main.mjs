@@ -20,6 +20,7 @@ import { ADVENTURES, FIRST_ADVENTURE, adventureStatus } from '../../src/adventur
 import { createAssets } from '../../src/assets.mjs';
 import { createUserCloud, cloudPoints, cloudColor } from '../../src/user-cloud.mjs';
 import { UI as BOOK, ADVENTURE_UI, CAPTIONS } from '../../src/content/sv.mjs';
+import { createPuzzleState, puzzleFeedback } from './puzzles.mjs';
 import { createGame as createLogic } from './game.mjs';
 import { createStory, SECRETS, MEASURES } from './story.mjs';
 import { createView } from './view.mjs';
@@ -281,7 +282,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
 
     function resetLogic() {
         G.flags.clear();
-        Object.assign(G.puz, { drum: 0, softDrum: 0, fall: null, ball: null, roll: null, still: 0, pushed: {} });
+        G.puz = createPuzzleState();
         for (const k of Object.keys(G.actors)) delete G.actors[k];
         G.checkpoint = 'start'; G.storm = 1; G.camHint = null; G.camLook = null; G.busy = 0;
         strokes = null; cloudTexture = null;
@@ -435,7 +436,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 const hideEdge = first && !blocked && (settings.holdToHide ? (edges.hide && !G.player.hidden) : edges.hide);
                 const hideRelease = !blocked && settings.holdToHide && !cont.hideHeld;
                 G.step({ x: cont.x, y: cont.y, hopHeld: cont.hopHeld, hop: first && !blocked && edges.hop,
-                    act: first && !blocked && edges.act, duck: first && !blocked && edges.duck,
+                    act: first && !blocked && edges.act, actHeld: !!cont.actHeld, duck: first && !blocked && edges.duck,
                     hide: hideEdge, hideRelease, tapHero: first && !blocked && (edges.tapHero || edges.neigh) });
                 first = false; acc -= STEP; steps++;
             }
@@ -449,15 +450,16 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             const snap = snapshot(G.player, acc / STEP, G.terrain, G.time);
             view.render(dt, snap);
             if (table.shown) table.tick(dt); // the veil lifting off the world after the dive
-            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide, G.context?.repeatPush);
             const free = !ui.dialogueOpen() && !ui.panelOpen() && !G.busy;
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && free && !story.running();
             const hs = promptable ? heroScreen() : null;
-            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
+            ui.keyPrompt(hs ? { key: inputDevice === 'pad' ? 'X' : 'E', label: G.context.label, repeatPush: G.context.repeatPush, who: G.context.who, at: { x: hs.x, y: hs.y - HL * 0.8 * hs.scale } } : null);
             ui.guide.show(free);
             const obj = story.objective();
             if (settings.help === 'guided' && story.activePuzzle()) ui.guide.goal(story.hint({ peek: true }).text, obj?.text);
             else ui.guide.goal(obj?.why || '', obj?.text || null);
+            ui.guide.feedback(free ? puzzleFeedback(G) : null);
             remind(free);
             ui.guide.update();
             // an egg still flying to the count is counted when it lands there (view.mjs)

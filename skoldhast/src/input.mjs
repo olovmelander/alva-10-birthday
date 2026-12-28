@@ -30,7 +30,7 @@ export function createInput(root, ui, opts) {
     const setDevice = (d) => { if (d !== device) { device = d; opts.onDevice?.(d); } };
     const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, latched: 0 };
     const finger = { id: null, x: 0, y: 0 };
-    let pointerHopHeld = false;
+    let pointerHopHeld = false, pointerActHeld = false;
     const hideSources = new Set();
     let enabled = true;
     const R = 58; // stick radius, CSS px
@@ -150,7 +150,7 @@ export function createInput(root, ui, opts) {
         if (hideSources.delete(source) && !hideSources.size) edges.hideUp = true;
     };
     press(ui.hopBtn, () => { edges.hop = true; pointerHopHeld = true; stick.latched = 0; }, () => { pointerHopHeld = false; });
-    press(ui.actBtn, () => { edges.act = true; stick.latched = 0; });
+    press(ui.actBtn, () => { edges.act = true; pointerActHeld = true; stick.latched = 0; }, () => { pointerActHeld = false; });
     press(ui.hideBtn, () => { hideSources.add('pointer'); edges.hide = true; stick.latched = 0; }, () => releaseHide('pointer'));
 
     // A touch anywhere (a laptop's screen, a tablet with a keyboard) brings the
@@ -220,7 +220,7 @@ export function createInput(root, ui, opts) {
     // gallops like the touch stick), A jumps and comes out, B hides, X uses,
     // Y calls Klo, a shoulder button neighs, Start pauses, View opens the journal.
     // Menus and choices: the D-pad or stick moves the focus, A presses, B goes back.
-    const pad = { x: 0, y: 0, prev: [], hopHeld: false, active: false, navAt: 0, navDir: null, polledAt: -1 };
+    const pad = { x: 0, y: 0, prev: [], hopHeld: false, actHeld: false, active: false, navAt: 0, navDir: null, polledAt: -1 };
     const deadzone = v => Math.abs(v) < 0.22 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - 0.22) / 0.72);
     function focusables(scope) {
         return [...scope.querySelectorAll('button, input, select, summary, [tabindex]:not([tabindex="-1"])')]
@@ -239,7 +239,7 @@ export function createInput(root, ui, opts) {
         const list = globalThis.navigator?.getGamepads?.() || [];
         const gp = [...list].find(g => g && g.connected && g.buttons?.length);
         if (!gp) {
-            if (pad.active) { pad.active = false; pad.x = pad.y = 0; pad.hopHeld = false; pad.prev = []; releaseHide('pad'); }
+            if (pad.active) { pad.active = false; pad.x = pad.y = 0; pad.hopHeld = pad.actHeld = false; pad.prev = []; releaseHide('pad'); }
             return;
         }
         const down = i => !!gp.buttons[i]?.pressed || (gp.buttons[i]?.value ?? 0) > 0.5;
@@ -252,7 +252,7 @@ export function createInput(root, ui, opts) {
         const scope = enabled ? opts.focusScope?.() : null;
         if (scope) {
             // menus, choices, the title page and Klo's conversation
-            pad.x = pad.y = 0; pad.hopHeld = false;
+            pad.x = pad.y = 0; pad.hopHeld = pad.actHeld = false;
             const dir = y < -0.5 || x < -0.5 ? -1 : y > 0.5 || x > 0.5 ? 1 : 0;
             if (!dir) pad.navDir = null;
             else if (dir !== pad.navDir || now >= pad.navAt) {
@@ -270,20 +270,21 @@ export function createInput(root, ui, opts) {
             pad.x = x; pad.y = y; pad.hopHeld = down(PAD.a);
             if (pressed(PAD.a)) { edges.hop = true; stick.latched = 0; }
             if (pressed(PAD.b)) { hideSources.add('pad'); edges.hide = true; stick.latched = 0; }
-            if (pressed(PAD.x)) { edges.act = true; stick.latched = 0; }
+            if (pressed(PAD.x)) { edges.act = true; pad.actHeld = true; stick.latched = 0; }
             if (pressed(PAD.y)) edges.tapKlo = true;
             if (pressed(PAD.lb) || pressed(PAD.rb)) edges.neigh = true;
             if (pressed(PAD.start)) opts.onKey?.('pause');
             if (pressed(PAD.back)) opts.onKey?.('journal');
         }
+        if (!down(PAD.x)) pad.actHeld = false;
         if (!down(PAD.b)) releaseHide('pad');
         pad.prev = gp.buttons.map((_, i) => down(i));
     }
 
     const releaseAll = () => {
         const wasHiding = hideSources.size > 0;
-        moves.clear(); verbs.clear(); hideSources.clear(); pointerHopHeld = false; stick.id = null; stick.x = stick.y = 0; stick.latched = 0; finger.id = null;
-        pad.x = pad.y = 0; pad.hopHeld = false; // (menu repeat state survives: a paused frame releases every frame)
+        moves.clear(); verbs.clear(); hideSources.clear(); pointerHopHeld = pointerActHeld = false; stick.id = null; stick.x = stick.y = 0; stick.latched = 0; finger.id = null;
+        pad.x = pad.y = 0; pad.hopHeld = pad.actHeld = false; // (menu repeat state survives: a paused frame releases every frame)
         stickTap = tapStart = null;
         for (const key of Object.keys(edges)) edges[key] = false;
         if (wasHiding && opts.settings().holdToHide) edges.hideUp = true;
@@ -326,7 +327,8 @@ export function createInput(root, ui, opts) {
             }
             // A held ↑/W keeps a jump high on land, as a held Space does.
             const upHeld = !water && v === 'up';
-            return { x, y, hopHeld: pointerHopHeld || verbs.has(' ') || upHeld || pad.hopHeld, hideHeld: hideSources.size > 0 };
+            return { x, y, hopHeld: pointerHopHeld || verbs.has(' ') || upHeld || pad.hopHeld, hideHeld: hideSources.size > 0,
+                actHeld: pointerActHeld || verbs.has('e') || verbs.has('Enter') || pad.actHeld };
         },
         /** One-shot presses since the last call */
         consume() {

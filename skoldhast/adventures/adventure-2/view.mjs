@@ -910,8 +910,31 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             const cx = (s.pts[0][0] + s.pts.at(-1)[0]) / 2, cy = s.pts[1][1];
             const glow = glowAt(cx, cy, 3.4, 0x9fd8ff, 0);
             const shine = new PIXI.Graphics(); poly(shine, band).fill({ color: 0xeafaff }); shine.alpha = 0; L.objects.addChild(shine);
+            // The notes ask for the blinking plate. Make its silhouette different,
+            // too. Each socket remembers a hoofbeat, even with motion turned down.
+            const face = new PIXI.Graphics();
+            face.position.set(cx, cy);
+            const cut = [[-124, 26], [-63, 81], [-8, 99], [68, 79], [122, 26]];
+            poly(face, cut).fill(pen.fill(0x2a466c)).stroke(pen.line(0xbde5f4, 3));
+            poly(face, [[-63, 81], [-8, 99], [68, 79], [20, 33]]).fill(pen.hatch(0x7bc2f1, 0.62));
+            L.objects.addChild(face);
+            const sockets = [];
+            const beats = S.def.crystals.beats;
+            for (let i = 0; i < beats; i++) {
+                const x = (i - (beats - 1) / 2) * 74;
+                const gem = new PIXI.Graphics();
+                gem.poly([x, 30, x + 24, 52, x, 78, x - 24, 52]).fill({ color: 0xffffff });
+                gem.position.set(cx, cy); L.objects.addChild(gem); sockets.push(gem);
+            }
+            const rays = new PIXI.Graphics();
+            rays.position.set(cx, cy);
+            for (const [x, y] of [[-98, -45], [-52, -80], [0, -105], [52, -80], [98, -45]]) {
+                rays.moveTo(x * 0.72, y * 0.4).lineTo(x, y).stroke(pen.line(0xffdf82, 9));
+            }
+            lineAlong(rays, top.map(([x, y]) => [x - cx, y - cy])).stroke(pen.line(0xffedac, 10));
+            L.objects.addChild(rays);
             S.crystalPlates = S.crystalPlates || [];
-            S.crystalPlates.push({ id: s.crystal, glow, shine, cx, cy, gr });
+            S.crystalPlates.push({ id: s.crystal, glow, shine, cx, cy, rays, sockets });
         } else if (s.crystalBridge || s.lightBridge) {
             // the bridge once drawn: crystal over the chasm, or light over Åsktoppen's ravine
             const light = !!s.lightBridge, col = light ? 0xffd76b : 0x9fd8ff, ink = light ? 0xb8862c : 0x2f5a7e;
@@ -2322,6 +2345,11 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             for (const cp of S.crystalPlates) {
                 const n = allLit || F.has(cp.id) ? need : Math.min(need, G.puz.crystal?.[cp.id] || 0);
                 const blink = cp.id === next ? (rm ? 0.5 : 0.28 + 0.34 * (0.5 + 0.5 * Math.sin(t * 5))) : 0;
+                cp.rays.visible = cp.id === next;
+                cp.rays.alpha = rm ? 1 : 0.44 + blink * 0.9;
+                for (let i = 0; i < cp.sockets.length; i++) {
+                    cp.sockets[i].tint = i < n ? 0xb5fff7 : cp.id === next ? 0xf6b844 : 0x6583a4;
+                }
                 const target = n >= need ? 0.85 : Math.max(n * 0.25, blink);
                 cp.shine.alpha = lerp(cp.shine.alpha, n >= need ? 0.55 : blink * 1.3, 1 - Math.exp(-12 * dt));
                 cp.glow.alpha = lerp(cp.glow.alpha, target * (0.85 + 0.15 * Math.sin(t * 3 + cp.cx)), 1 - Math.exp(-6 * dt));

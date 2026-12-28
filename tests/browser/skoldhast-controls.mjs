@@ -38,7 +38,7 @@ try {
     // Without on-screen buttons, the note by the horse names the key for the action here.
     await page.waitForFunction(() => document.querySelector('.sk-keynote')?.classList.contains('on'));
     assert.equal(await page.locator('.sk-keynote .sk-keycap').textContent(), 'E');
-    assert.equal(await page.locator('.sk-keynote .sk-keynote-label').textContent(), 'Knuffa');
+    assert.equal(await page.locator('.sk-keynote .sk-keynote-label').textContent(), 'Knuffa · håll inne');
     assert.equal(await page.locator('.sk-hop').textContent(), 'Hoppa');
     // Focus on a HUD button must not steal Space from gameplay.
     await page.locator('.sk-pause-btn').focus();

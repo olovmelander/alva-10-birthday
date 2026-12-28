@@ -66,6 +66,12 @@ export const WORDS = {
     }
 };
 
+// Short, unvoiced labels on the goal note.
+export const FEEDBACK = {
+    ice: 'Mot solen', melting: 'Isen smälter', lantern: 'Klos lykta', outline: 'Konturer',
+    belt: 'Orions bälte', comet: 'Kometen närmar sig', shelter: 'Grusskur', clear: 'Uppehåll'
+};
+
 export const CONTEXT = { push: 'Knuffa', talk: 'Prata', travel: 'Res' };
 
 // ---------------------------------------------------------------------------

@@ -38,7 +38,7 @@ const PUZZLES = [
     { id: 'tree', scene: 'skog', areas: ['tree', 'crown'], solved: F => F.has('storm_source') },
     { id: 'k1', scene: 'kristall', areas: ['k-plates'], solved: F => F.has('k1_bridge'), seen: 'b:plates' },
     { id: 'k2', scene: 'kristall', areas: ['k-lake'], solved: F => F.has('egg_e4'), seen: 'b:lake' },
-    { id: 'k3', scene: 'kristall', areas: ['k-beetle', 'k-gate'], solved: F => F.has('k3_open'), seen: 'b:glitter' },
+    { id: 'k3', scene: 'kristall', areas: ['k-beetle', 'k-gate'], solved: F => F.has('egg_e8'), seen: 'b:glitter' },
     { id: 'spring', scene: 'kristall', areas: ['k-spring'], solved: F => F.has('topp_reached'), needs: 'k3_open' },
     { id: 't1', scene: 'topp', areas: ['t-wind'], solved: F => F.has('wind_passed') },
     { id: 't2', scene: 'topp', areas: ['t-chasm'], solved: F => F.has('t2_bridge'), seen: 'b:blixtbro' },
@@ -46,7 +46,7 @@ const PUZZLES = [
     { id: 'summit', scene: 'topp', areas: ['t-climb', 't-summit'], solved: F => F.has('cloud_met'), needs: 't2_bridge' }
 ];
 // the flag that frees each of these puzzles' eggs before it is picked up
-const FREED = { p1: 'p1_fallen', p5: 'p5_washed', p4: 'p4_lit' };
+const FREED = { p1: 'p1_fallen', p5: 'p5_washed', p4: 'p4_lit', k3: 'k3_open' };
 /** Klo's measurements for the notebook's "Häst eller sköldpadda?": what was done with the hooves, with the shell, and
  *  his other readings, each written in once it has happened (the flag that says so). */
 const MEASURES = [
@@ -283,6 +283,7 @@ export function createStory(G, io) {
     // --------------------------------------------------------------------------
     function available(pz) { return !pz.needs || F.has(pz.needs); }
     function activePuzzle() {
+        if (F.has('ended')) return null;
         const open = PUZZLES.filter(pz => !pz.solved(F) && available(pz));
         return open.find(pz => pz.scene === G.sceneId && pz.areas.some(a => G.areas.has(a)) && (!pz.seen || F.has(pz.seen))) || null;
     }
@@ -332,11 +333,12 @@ export function createStory(G, io) {
     }
     function nextHint() {
         if (F.has('ended')) return { puzzle: null, text: null };
+        // Once the last egg is home, the way back takes priority over an optional detour.
+        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) return ladder('nest');
         const pz = activePuzzle() || peakStep();
         // the puzzle is done and its egg lies free: say so, not how to solve it again (5 November)
         if (pz && FREED[pz.id] && F.has(FREED[pz.id])) return { puzzle: pz.id, level: 0, text: HINTS.pickup[0] };
         if (pz) return ladder(pz.id);
-        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) return ladder('nest');
         const next = nextEggPuzzle();
         // the eggs inside the mountain need the light and the way there first
         if (next && IN_MOUNTAIN.has(next.id) && !F.has('lantern')) return F.has('storm_source') || F.has('cave_reached') ? ladder('cave') : ladder('source');

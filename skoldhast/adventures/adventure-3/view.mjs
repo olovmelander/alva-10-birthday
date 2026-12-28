@@ -426,7 +426,19 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                 crossStarG(st, cx, cy - h(0.06), h(0.45), 0xf4f6ff);
                 c.addChild(st);
                 const lit = softSprite(TX.glow, cx, cy - h(0.1), h(2.6), h(2.6), 0xfff0b0, 0, c, 'add');
-                (S.beltStones ||= {})[s.belt] = { glowS, lit, cx, cy };
+                // A gold star and short rays change the silhouette even in daylight.
+                const signal = new PIXI.Graphics();
+                signal.label = 'belt-signal-' + s.belt;
+                signal.position.set(cx, cy - h(0.9));
+                signal.poly(starPoints(68, 0.46, { seed: 3, crooked: 0.6 }).flat())
+                    .fill(pen.fill(0xffda66)).stroke(pen.line(0xffffcd, 7));
+                for (const [x, y] of [[-1, -0.5], [1, -0.5], [0, -1], [0, 1]]) {
+                    signal.moveTo(x * 82, y * 82).lineTo(x * 113, y * 113);
+                }
+                signal.stroke(pen.line(0xfff3ab, 8));
+                signal.visible = false;
+                c.addChild(signal);
+                (S.beltStones ||= {})[s.belt] = { glowS, lit, signal, cx, cy };
                 break;
             }
             case 'ice': {
@@ -750,14 +762,36 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         const sunLine = new PIXI.Graphics();
         sunLine.moveTo(ice.sunX, h(-0.2)).lineTo(ice.sunX, h(0.9)).stroke(pen.line(0xffd27a, 4, 0.9));
         dashedPath(sunLine, [[ice.sunX, h(-6)], [ice.sunX, h(-0.2)]], pen.line(0xffe9b0, 2.4, 0.5), { dash: 16, gap: 12 });
+        // A little sun marks the warm side of the line even without colour.
+        const sx = ice.sunX + h(0.52), sy = -h(1.95);
+        sunLine.circle(sx, sy, 43).fill(pen.fill(0xffc763)).stroke(pen.line(0xffefb5, 6));
+        for (let i = 0; i < 10; i++) {
+            const a = i * TAU / 10, x = Math.cos(a), y = Math.sin(a);
+            const reach = 88 + 19 * hash(i, 2);
+            sunLine.moveTo(sx + x * 59, sy + y * 59).lineTo(sx + x * reach, sy + y * reach).stroke(pen.line(0xffdc83, 7));
+        }
         L.mid.addChild(sunLine);
+        softSprite(TX.glow, sx, sy, h(2.5), h(2.5), 0xffc65a, 0.45, L.mid, 'add');
         softSprite(TX.glow, ice.sunX + h(6), h(-3), h(14), h(10), 0xffd9a0, 0.18, L.back, 'add');
         // the ice block with a star-light frozen in it (R3)
         S.iceBlock = new PIXI.Container();
         const ib = new PIXI.Graphics();
         const blk = [[-h(0.75), 0], [-h(0.7), -h(1.2)], [-h(0.2), -h(1.45)], [h(0.62), -h(1.3)], [h(0.75), 0]];
         poly(ib, blk).fill({ color: 0xd6f0ff, alpha: 0.95 }); poly(ib, blk).fill(pen.hatch(0x8fbad6, 0.5));
-        ib.moveTo(-h(0.4), -h(1.2)).lineTo(-h(0.1), -h(0.3)).stroke(pen.line(0xffffff, 3, 0.75));
+        // Frosted edges catch the sunlight. The real seventh light stays
+        // inside the cutout as the ice moves and then settles as it melts.
+        poly(ib, [blk[1], blk[2], blk[3], [69, -218]]).fill(pen.fill(0xffffff, 0.93));
+        poly(ib, [[69, -218], blk[3], blk[4], [83, -40]]).fill(pen.hatch(0x458cb5, 0.92));
+        poly(ib, [blk[0], [83, -40], blk[4]]).fill(pen.fill(0x64adc7, 0.7));
+        poly(ib, [blk[0], blk[1], [70, -217]]).fill(pen.hatch(0x61b8e3, 0.48));
+        ib.moveTo(-135, -231).lineTo(69, -218).lineTo(83, -40).stroke(pen.line(0xffffff, 7, 0.88));
+        ib.moveTo(117, -239).lineTo(134, -63).stroke(pen.line(0xffffff, 5, 0.78));
+        ib.moveTo(-110, -128).lineTo(-56, -186).moveTo(-106, -93).lineTo(-78, -128).stroke(pen.line(0xffffff, 8, 0.95));
+        for (let i = 0; i < 12; i++) {
+            ib.circle(-119 + hash(i, 7) * 179, -40 - hash(i, 51) * 61, 2 + hash(i, 38) * 6).stroke(pen.line(0xffffff, 3, 0.8));
+        }
+        const star = starPoints(56, 0.5, { seed: 33, crooked: 0.62 }).map(([x, y]) => [x + 10, y - 146]);
+        poly(ib, star).fill(pen.fill(0xffd662)).stroke(pen.line(0x946035, 5));
         poly(ib, blk).stroke(pen.line(PAL.iceInk, 2.6));
         S.iceBlock.addChild(ib);
         L.objects.addChild(S.iceBlock);
@@ -1153,7 +1187,11 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             const st = lightState(G, l);
             let vis = st.state !== 'got', x = st.x, y = st.y, k = 1;
             if (st.state === 'held') k = 0.45;
-            if (st.state === 'ice') { x = st.x; y = st.y - h(0.7); k = 0.55; }
+            if (st.state === 'ice') {
+                const { y: base, melt } = icePose(G);
+                y = base - h(0.73) * (1 - melt) + (st.y - base) * melt;
+                k = 0.88;
+            }
             if (st.state === 'given') { k = 0.55; if (l.id === 'l6') { const pp = S.pipNow || pipPos(t); x = pp.x; y = pp.y; } }
             if (st.state === 'tail') { const kp = S.kometPos; vis = !!kp; if (kp) { x = kp.lx; y = kp.ly; } }
             if (st.state === 'dent') vis = false;
@@ -1319,6 +1357,8 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         const lit = F.has('belt_lit') ? ['b1', 'b2', 'b3'] : G.puz.belt || [];
         for (const [id, st] of Object.entries(S.beltStones || {})) {
             const on = lit.includes(id), blink = S.blink?.id === id ? S.blink.k : 0;
+            st.signal.visible = blink > 0 && !F.has('belt_lit');
+            if (st.signal.visible) st.signal.scale.set(clamp(0.2 / cam.zoom, 0.85, 1.6));
             st.lit.alpha = lerp(st.lit.alpha, on ? 0.75 : blink * 0.9, 1 - Math.exp(-10 * dt));
             st.glowS.alpha = 0.3 + (on ? 0.3 : 0) + (rm ? 0 : 0.08 * Math.sin(t * 2 + st.cx));
         }
@@ -1521,7 +1561,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             if (mood === 'sad') { mood = 'morning'; eyes = eyes || 'low'; }
             if (mood === 'dark') { mood = 'asleep'; eyes = 'open'; }
             if (V.supernova > 0) mood = 'supernova';
-            A.nova.update(dt, { visible: true, x: nx, y: ny, facing: n.facing || 1, mood, lights: V.homeCount === null ? n.lights || 0 : 10 - V.homeCount, glow: n.glow || 0, beam: beamCarry ? 1 : (S.beamOn || 0), talking: G.speaker === 'nova', eyes, lookAt: n.lookAt, holding: V.holding ? 'box' : null }, t, { reducedMotion: rm });
+            A.nova.update(dt, { visible: true, x: nx, y: ny, facing: n.facing || 1, mood, lights: V.homeCount === null ? n.lights || 0 : 10 - V.homeCount, glow: n.glow || 0, beltLamp: S.blink?.lamp, beam: beamCarry ? 1 : (S.beamOn || 0), talking: G.speaker === 'nova', eyes, lookAt: n.lookAt, holding: V.holding ? 'box' : null }, t, { reducedMotion: rm });
             const ll = A.nova.lampLight();
             A.lamp.visible = ll.strength > 0.3 && S.def.sky !== 'white';
             if (A.lamp.visible) { A.lamp.position.set(nx, ny - h(0.62)); A.lamp.tint = ll.color; A.lamp.alpha = ll.strength * (S.id === 'mane' && F.has('moon_bitten') && !F.has('moon_whole') ? 0.75 : 0.32); A.lamp.width = A.lamp.height = h(2.4 + ll.strength * 1.6); }
@@ -1763,6 +1803,16 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             const vw0 = W / zoom;
             if (Math.abs(snap.x - tx) < vw0 / 2 + h(1.5) && vw0 > h(3)) tx = clamp(tx, snap.x + h(0.9) - vw0 / 2, snap.x - h(0.9) + vw0 / 2);
         }
+        // In the lesson, see Nova and all three platforms even in portrait.
+        // An automatic retry during a jump must leave the camera with the player.
+        if (S.lesson) {
+            const n = G.actors.nova;
+            const left = Math.min(snap.x, n?.x ?? snap.x, S.lesson.left) - h(1.25);
+            const right = Math.max(snap.x, n?.x ?? snap.x, S.lesson.right) + h(1.25);
+            tx = (left + right) / 2;
+            ty = h(-1.25);
+            zoom = Math.min(zoom, W / (right - left));
+        }
         // The group and the constellation need separate bands of sky. Hold this
         // composition across speaker changes and lower the horizon for the drawing.
         if (hint?.finale) {
@@ -1896,10 +1946,22 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                 return;
             }
             case 'beltBlink': {
-                // Nova's lamps blink the order: middle, left, right
-                const order = S.def.belt?.order || ['b2', 'b1', 'b3'];
-                for (const id of order) { S.blink = { id, k: 1 }; await waitGame(rm ? 0.5 : 0.7); S.blink = { id, k: 0 }; await waitGame(0.25); }
-                S.blink = null;
+                const scene = S, belt = scene.def.belt;
+                if (!belt) return;
+                // Replay owns this demonstration. A miss or scene change cancels
+                // the older one instead of letting two orders run concurrently.
+                const stones = Object.keys(scene.beltStones).sort((a, b) => scene.beltStones[a].cx - scene.beltStones[b].cx);
+                const blink = scene.blink = { id: null, k: 0, lamp: -1 };
+                scene.lesson = data.lesson ? { left: scene.beltStones[stones[0]].cx, right: scene.beltStones[stones.at(-1)].cx } : null;
+                if (scene.lesson) await waitGame(0.95);
+                for (const id of belt.order) {
+                    if (scene !== S || scene.blink !== blink || G.flags.has(belt.flag)) break;
+                    blink.id = id; blink.lamp = 2 * stones.indexOf(id); blink.k = 1;
+                    await waitGame(0.85);
+                    blink.k = 0; blink.lamp = -1;
+                    await waitGame(0.25);
+                }
+                if (scene.blink === blink) scene.blink = scene.lesson = null;
                 return;
             }
             case 'beltLit': { for (const st of Object.values(S.beltStones || {})) emit('star', st.cx, st.cy - h(0.2), 8, { speed: 200, gravity: 0, life: 1 }); flash = 0.25; return; }

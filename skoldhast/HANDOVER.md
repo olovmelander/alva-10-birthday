@@ -1,3 +1,16 @@
+## Following the puzzles from Spegelpölen to Nova
+
+[Gameplay review, puzzle routes and screenshots](../docs/skoldhast/gameplay-audit.md). Includes solutions and both endings.
+
+- **Done.** Holding the action button can repeat a rail, ball or ice push. A tap still moves one step. The input follows the object as the horse catches up, so a nearby companion cannot take over a push. Guided help tracks partial strokes and the waiting school. Äventyr 2 and 3 use the goal note for hoofbeats, stillness, timed crossings and drawing progress.
+- **Art and story.** The active crystal has gold rays and each plate has two sockets. A star is visible in the ice opposite a sun. Nova and the three belt stones show the same order, in frame together during her lesson. The gate hint covers the submerged plate and the released egg. Klo follows the sequence through the fog, erasure and ride even when the horse backs up.
+- **Decisions.** Keep the same puzzle solutions, pace of the storms, recordings and release switches. Partial log and crystal beats live in optional puzzle fields. A saved belt retains only the correct prefix. A held input never goes into a save. Art is drawn in the existing Pixi scenes.
+- **Checks.** All 544 tests passed. Chromium checks cover the launcher, keyboard controls, Nova’s lamp positions at 390 × 844 and the actual touch button and keyboard at 844 × 390. See the review for commands and stills including desktop.
+- **Known limits and next work.** The controller tests simulate a pad. No new hardware or child playtest yet. Check the visibility of the next plate behind the horse and whether the timing strip helps a first-time player back up far enough for the ring crossing.
+- **Frågor till Pappa.** No decision needed. At the next playtest, notice whether the player asks Nova to show the order again without a reminder.
+
+---
+
 ## A whole-game pass from the shore to the last ten stars
 
 See [the review, next playtests and three contact sheets](../docs/skoldhast/whole-game-audit.md). Includes spoilers for both Kapitel 3 and the end of Äventyr 3.

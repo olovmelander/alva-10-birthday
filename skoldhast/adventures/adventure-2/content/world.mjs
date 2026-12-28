@@ -339,7 +339,7 @@ SCENES.kristall = {
         { id: 'k-lake', x0: h(24), x1: h(43.4) },
         { id: 'k-east', x0: h(46.8), x1: h(54.4) },
         { id: 'k-beetle', x0: h(54.4), x1: h(58) },
-        { id: 'k-gate', x0: h(63.8), x1: h(69.4) },
+        { id: 'k-gate', x0: h(58), x1: h(69.4) },
         { id: 'k-spring', x0: h(69.4), x1: h(77) }
     ],
     eggs: [

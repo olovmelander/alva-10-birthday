@@ -1029,9 +1029,15 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
             pencilCount.title = UI.pencilRegion(region || UI.pencils, n, total);
             pencilCount.setAttribute('aria-label', pencilCount.title);
         },
-        setContext(label, hidden, holdToHide = false) {
+        setContext(label, hidden, holdToHide = false, repeatPush = false) {
             const l = label || UI.interact;
             if (actBtn.textContent !== l) actBtn.textContent = l;
+            const showHold = !!(repeatPush && label && !hidden);
+            if (showHold !== actBtn.hasAttribute('data-hold')) {
+                if (showHold) actBtn.dataset.hold = UI.pushHold;
+                else delete actBtn.dataset.hold;
+                actBtn.title = showHold ? UI.pushHelp : UI.interactHelp;
+            }
             actBtn.disabled = !label || hidden;
             const hopLabel = hidden ? UI.show : UI.hop;
             if (hopBtn.textContent !== hopLabel) hopBtn.textContent = hopLabel;
@@ -1044,7 +1050,8 @@ export function createUI(host, { assetBase, handlers, voice = null }) {
         keyPrompt(prompt) {
             if (!prompt?.at || !prompt.label) { keyNote.classList.remove('on'); return; }
             if (keyCap.textContent !== prompt.key) keyCap.textContent = prompt.key;
-            if (keyLabel.textContent !== prompt.label) keyLabel.textContent = prompt.label;
+            const label = prompt.repeatPush ? UI.pushAction : prompt.label;
+            if (keyLabel.textContent !== label) keyLabel.textContent = label;
             const who = prompt.who || null;
             if (who !== keyWho) {
                 keyWho = who;
