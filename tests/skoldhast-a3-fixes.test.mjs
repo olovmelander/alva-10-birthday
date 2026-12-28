@@ -183,3 +183,28 @@ test('Nova\'s claw says "Långt." only when the light is far', { timeout: 120000
     }
     assert.ok(!/Långt/.test(POINT.aside) && /Långt/.test(POINT.side));
 });
+
+test('Blyertsdimman saves the fourth line underfoot before the first lantern wait', async () => {
+    const R = await at('sudd', 'whiteEdge', [...AFTER_MOON, 'rocket_gone', 'b:suddArrive']);
+    let atFog;
+    R.G.on('checkpoint', ({ id }) => { if (id === 'fog') atFog = R.G.serialize(); });
+    await R.until(() => atFog, { x: 1 }, 16, 'enter the fog');
+    assert.ok(atFog.flags.includes('dent4'), 'the landing must already exist when the checkpoint fires');
+    const next = createRobot();
+    next.G.restore(atFog);
+    assert.equal(next.p().surface?.id, 'dent4s');
+    assert.ok(!next.has('fog1_lit'));
+});
+
+test('a save from the last stride into the fog can still light Klo’s lantern after reopening', async () => {
+    const R = createRobot();
+    const flags = ['b:arrive', 'breakfast', 'b:breakfast', ...AFTER_MOON, 'rocket_gone', 'b:suddArrive', 'dent1', 'dent2', 'dent3'];
+    R.G.restore({ checkpoint: 'fog', flags });
+    assert.equal(R.p().surface?.id, 'dent4s');
+    assert.ok(!flags.includes('dent4'), 'the caller’s save stays untouched');
+    assert.ok(!R.has('fog1_lit'));
+    await R.hideStill(0.3);
+    await R.until(() => R.has('fog1_lit'), {}, 6, 'hide and light the first line');
+    assert.ok(!R.has('fogd1'), 'the player still has to draw it');
+    assert.ok(R.G.serialize().flags.includes('dent4'));
+});

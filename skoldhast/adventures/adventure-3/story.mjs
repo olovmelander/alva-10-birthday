@@ -918,7 +918,9 @@ export function createStory(G, io) {
             if (id === 'gap') G.setCheckpoint('gap');
             if (intro && id === 'gap' && !F.has('gap_drawn')) beat('gap', () => { halt(); return about([75, 90, -2.4, 0.6], () => say(STORY.gap)); });
         } else if (sc === 'sudd') {
-            if (id === 'fog') G.setCheckpoint('fog');
+            // The first gallop enters the fog a few steps before dent4
+            // becomes solid. Save on landing, or on walking back here later.
+            if (id === 'fog' && F.has('dent4')) G.setCheckpoint('fog');
             if (id === 'fog' && !F.has('self_drawn')) io.audio?.silence?.(true);
             if (intro && id === 'fog' && !F.has('fog1_lit')) beat('fog', async () => { stage(); await say(STORY.fog); await say(STORY.fog2); G.later(6, () => think(STORY.fogSqueak, { gap: 30 })); });
             if (id === 'lastBridge') G.setCheckpoint('lastBridge');
@@ -1001,6 +1003,7 @@ export function createStory(G, io) {
             if (e.flag === 'wagon_drawn') wagonDone();
             if (e.flag === 'bear_nose') bearWakes();
             if (e.flag === 'dent1') thinkOnce('whiteDraw', STORY.whiteDraw);
+            if (e.flag === 'dent4') G.setCheckpoint('fog');
             if (e.flag === 'moon_whole') rimHeals();
         }),
         G.on('ink', (e) => { if (e.id === 'wagonLine') { const n = G.sceneDef.dashed?.find(d => d.id === 'wagonLine')?.stars?.length || 7; const k = Math.floor(e.t * n + 0.001); if (k > (G.puz.wagonStar || 0)) { G.puz.wagonStar = k; G.emit('wagonStar', { n: k }); thinkOnce('wagonStar', STORY.wagonStar); } } }),

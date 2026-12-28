@@ -183,6 +183,9 @@ export function createGame() {
             for (const f of data.flags || []) G.flags.add(f);
             G.frozen = null;
             G.checkpoint = CHECKPOINTS[data.checkpoint] ? data.checkpoint : 'start';
+            // Older saves could fire in the last stride of the automatic
+            // gallop. Complete that landing before constructing the terrain.
+            if (G.checkpoint === 'fog' && ['dent1', 'dent2', 'dent3'].every(f => G.flags.has(f))) G.flags.add('dent4');
             Object.assign(G.puz, createPuzzleState());
             restorePuzzles(G, data.puz || {});
             const cp = CHECKPOINTS[G.checkpoint];

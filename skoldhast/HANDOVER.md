@@ -1,3 +1,13 @@
+## Reopening at Klo’s lantern
+
+- **Done.** Entering the fog could trigger the checkpoint while the horse was still drawing the line underneath it. Reopening dropped the horse back at the edge of the page. The first checkpoint now waits until the fourth line lands. Returning on foot still sets it.
+- **Older saves.** When a fog checkpoint has the first three approach lines, restore the fourth before building the terrain. The first lantern and all the lines in the fog still belong to the player. No change to the save format.
+- **Checks.** All 548 tests passed. Two regressions in `tests/skoldhast-a3-fixes.test.mjs` exercise the checkpoint event and an older save. In Chromium, the older save opened on the fourth line. Tapping Göm dig lit Klo’s lantern and left the next line ready for the player.
+- **Next and limits.** The portrait and landscape captures use simulated phone sizes. Check the wait for the lantern on a physical phone.
+- **Frågor till Pappa.** No decision needed.
+
+---
+
 ## Pencil, light and the path under the hooves
 
 Compare the earlier frame on the left with the new one on the right. The rows show the fold in the shallows, Blixtbron during a flash and the ice on Ringo. The views are staged in the game with the controls hidden. The rain and idle poses can differ slightly.
