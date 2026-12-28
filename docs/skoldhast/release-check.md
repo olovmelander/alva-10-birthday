@@ -35,6 +35,8 @@ node tests/browser/skoldhast-release.mjs --out /tmp/skoldhast-release
 node tests/browser/skoldhast-save.mjs
 node tests/browser/skoldhast-adventures.mjs --out /tmp/skoldhast-adventures
 node tests/browser/skoldhast-hud.mjs
+node tests/browser/skoldhast-portrait.mjs
+node tests/browser/skoldhast-a2.mjs --only "who speaks is seen"
 node tests/browser/skoldhast-guidance-context.mjs
 node tests/browser/skoldhast-a2.mjs --only "crystal sparks"
 node tests/browser/skoldhast-puzzles.mjs
@@ -53,6 +55,16 @@ The sheets show the resumed drawing and failed save on top, then the loading cov
 [Portrait](shots/finish/390x844.webp) · [Landscape](shots/finish/844x390.webp) · [Desktop](shots/finish/1440x900.webp)
 
 The pictures show the stone hint, crystal signal, Nova’s replay button, all three flashes, an interrupted drawing after reload and the unread envelope. The browser checks use staged scenes and saved profiles. Check thumb placement and legibility again on real hardware.
+
+## Portrait camera
+
+[Previous and current portrait framing](shots/camera/390x844.webp) · [Landscape](shots/camera/844x390.webp) · [Desktop](shots/camera/1440x900.webp)
+
+The left column of the portrait sheet shows the previous camera. The right column shows the same positions with the new camera. From the top, compare the approach to the ditch, the beach, Kristallgrottan and Nova’s crater. The landscape and desktop sheets show the current view.
+
+On a 390 × 844 phone, the first adventure shows about 4.4 horse lengths at rest and 5.9 at a steady gallop. With **Mindre rörelse** it holds one distance at both speeds. The other adventures already have wider views. Check the first crystal plate and the shelf in Nova’s crater, then make sure the camera returns after a conversation.
+
+On a physical phone, try riding both ways across Stäppen with the browser toolbar visible. Check that the ditch comes into view in time, that the action button clears the hooves and that a quick reversal feels comfortable. Repeat with **Mindre rörelse** enabled.
 
 ## Publishing
 

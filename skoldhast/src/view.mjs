@@ -10,6 +10,7 @@
  * The view never changes game state; it reads G every frame.
  */
 import { HL, cond, heightOn, lineLength, pointAt, p4MomentumProgress } from './sim.mjs';
+import { clearControls, coastPixels, followX, phoneFollow } from './camera.mjs';
 import { createPage, createScreenTurn } from './pageturn.mjs';
 import { clipX } from './terrain-shape.mjs';
 import { landscapeCoverage, landscapeShape } from './landscape-edges.mjs';
@@ -2804,15 +2805,18 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
     // --- camera -------------------------------------------------------------------------------------
     function updateCamera(dt, snap, W, H) {
         const portrait = H > W * 1.05;
+        const phone = landFocus || mapAssembly || G.player.leap?.pan ? 0 : phoneFollow(W, H, G);
         const sp = Math.abs(snap.vx || 0);
         const gal = clamp((sp - 700) / 500, 0, 1);
-        cam.gal = damp(cam.gal ?? 0, gal, 1.2, dt);
+        cam.gal = damp(cam.gal ?? 0, gal, lerp(1.2, 4, phone), dt);
         const restPx = portrait ? 105 : Math.min(160, Math.max(120, H * 0.36));
         const galPx = portrait ? 78 : restPx * 0.86;
-        let zoom = lerp(restPx, galPx, cam.gal) / HL;
+        const basePx = lerp(restPx, galPx, cam.gal);
+        let zoom = lerp(basePx, coastPixels(W, cam.gal, G.lessMotion), phone) / HL;
         if (S.def.underwater) zoom *= 0.8;
         const viewW = W / zoom;
-        const lead = snap.mode === 'swim' ? viewW * 0.12 : viewW * lerp(0.08, 0.27, cam.gal);
+        const phoneLead = G.lessMotion ? 0.15 : lerp(0.09, 0.215, cam.gal);
+        const lead = viewW * (snap.mode === 'swim' ? 0.12 : lerp(lerp(0.08, 0.27, cam.gal), phoneLead, phone));
         let tx = snap.x + (snap.facing || 1) * lead;
         // a hop or a buck is small: the camera stays with the ground it left
         const J = G.player.jump;
@@ -2979,12 +2983,13 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
         // The companion paper covers the lower portrait viewport. Clamping to
         // that hidden part would push both actors down behind their notebook.
         if (!hint?.companion) ty = clamp(ty, b.y0 + hh, Math.max(b.y0 + hh, b.y1 - hh));
-        if (cam.snap || (G.lessMotion && hint?.companion)) { cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
+        if (phone && snap.mode !== 'swim') ty = clearControls(ty, baseY, zoom, H, phone);
+        if (cam.snap || (G.lessMotion && hint?.companion)) { cam.lastHeroX = snap.x; cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
         const calm = G.lessMotion ? 0.6 : 1;
         const rate = (hint ? 2.4 : 4) * calm;
-        cam.x = damp(cam.x, tx, rate, dt);
+        cam.x = followX(cam, snap.x, tx, 1 - Math.exp(-rate * dt), phone);
         cam.y = damp(cam.y, ty, (hint ? 2.4 : 3) * calm, dt);
-        cam.zoom = damp(cam.zoom, G.lessMotion ? lerp(cam.zoom, zoom, 0.5) : zoom, hint ? 2 : 1.6, dt);
+        cam.zoom = damp(cam.zoom, G.lessMotion ? lerp(cam.zoom, zoom, 0.5) : zoom, hint ? 2 : lerp(1.6, 3.8, phone), dt);
     }
 
     // --- events → particles and small effects ------------------------------------------------------

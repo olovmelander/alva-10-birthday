@@ -229,7 +229,7 @@ await check('who speaks is seen on a phone held upright: the camera takes Klo in
     }, [hl, line]);
     const state = () => dbg(p, () => {
         const { view } = window.__skoldhast2.debug, b = view.speakerBounds('klo'), hero = view.heroScreen();
-        return { klo: b && { x: (b.minX + b.maxX) / 2, y: b.minY }, hero: { x: hero.x, y: hero.y }, w: innerWidth, h: innerHeight,
+        return { klo: b && { x: (b.minX + b.maxX) / 2, y: b.minY }, hero: { x: hero.x, y: hero.y, scale: hero.scale }, w: innerWidth, h: innerHeight,
             mark: !!document.querySelector('.sk-speaking.on'), edge: !!document.querySelector('.sk-speaking-edge.on') };
     });
     const before = await state();
@@ -255,9 +255,13 @@ await check('who speaks is seen on a phone held upright: the camera takes Klo in
         const closed = await p.waitForFunction(() => !document.querySelector('.sk-dialogue.on'), null, { timeout: 1500 }).then(() => true, () => false);
         if (closed) break;
     }
-    await p.waitForTimeout(1500);
+    // Under software WebGL a wall-clock delay can mean only one frame.
+    // Allow the same 1.5 seconds of play and check both position and distance.
+    const closedAt = await dbg(p, () => window.__skoldhast2.debug.G.time);
+    await p.waitForFunction(t => window.__skoldhast2.debug.G.time >= t + 1.5, closedAt, { timeout: 30000 });
     const after = await state();
     assert.ok(!after.edge && !after.mark && Math.abs(after.hero.x - before.hero.x) < 40, 'the camera returns when the talk ends');
+    assert.ok(Math.abs(after.hero.scale - before.hero.scale) < 0.01, 'the exploration zoom is restored too');
     assert.deepEqual(p.errors, []);
     await p.close();
 });
