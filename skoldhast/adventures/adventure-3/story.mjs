@@ -746,8 +746,9 @@ export function createStory(G, io) {
             io.audio?.silence?.(false);
             await fx('fadeOut', { rate: 1.6 });
             G.goto('vinter', 'tailTip');
-            G.setCheckpoint('tailTip');
+            // The checkpoint writes immediately, before the screen fades back in.
             G.flag('ride');
+            G.setCheckpoint('tailTip');
             setupActors();
             await fx('fadeIn', {});
         });

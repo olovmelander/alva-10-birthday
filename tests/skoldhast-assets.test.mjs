@@ -12,6 +12,14 @@ const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 const base = '/skoldhast/';
 const atlasUrl = base + 'assets/sea.json';
 
+test('an HTTP error for the art manifest asks for retry instead of starting with no art', async t => {
+    t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 503 }));
+    const assets = createAssets({}, base);
+    await assert.rejects(assets.init(), /503/);
+    assert.equal(assets.manifest, null);
+    await assets.close();
+});
+
 test('close waits for pending atlas, image and data loads and unloads late textures', async (t) => {
     const atlas = deferred(), image = deferred(), data = deferred();
     const manifest = {

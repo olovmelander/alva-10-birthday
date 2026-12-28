@@ -1,5 +1,5 @@
 /* The player's cloud only. The picture's original outline clouds are untouched. */
-import { simplifyStroke } from './drawing-geometry.mjs';
+import { savedStrokePoints } from './drawing-geometry.mjs';
 
 export const CLOUD_PENCILS = Object.freeze([
     { id: 'sky', color: '#82b6d2', ink: '#416b89' },
@@ -11,11 +11,7 @@ export const CLOUD_PENCILS = Object.freeze([
 ]);
 export const cloudColor = (value) => CLOUD_PENCILS.some(p => p.id === value) ? value : 'paper';
 
-export function cloudPoints(points) {
-    if (!Array.isArray(points)) return [];
-    const finite = points.filter(p => Array.isArray(p) && p.length >= 2 && p.slice(0, 2).every(v => Number.isFinite(v) && Math.abs(v) <= 10000)).map(p => p.slice(0, 2));
-    return simplifyStroke(finite, 200);
-}
+export const cloudPoints = savedStrokePoints;
 
 function path(ctx, points, closed = false) {
     ctx.beginPath(); ctx.moveTo(...points[0]);

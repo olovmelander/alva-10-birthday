@@ -29,7 +29,7 @@ export function createRobot({ released = 3, verbose = false } = {}) {
     const io = {
         ui,
         audio: null,
-        save: () => log.push({ t: G.time, kind: 'save', checkpoint: G.checkpoint }),
+        save: () => log.push({ t: G.time, kind: 'save', checkpoint: G.checkpoint, data: G.serialize() }),
         fx: async (name, data) => {
             log.push({ t: G.time, kind: 'fx', name, id: data?.id, variant: data?.variant, fragment: data?.fragment, focus: data?.focus });
             data?.onCovered?.();

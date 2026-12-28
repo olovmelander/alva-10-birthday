@@ -1,3 +1,29 @@
+## Returning to the right story
+
+[Full audit and repeatable checks](../docs/skoldhast/full-audit.md) · [The stone before and after](../docs/skoldhast/shots/recovery/stone.webp) · [Portrait](../docs/skoldhast/shots/recovery/390x844.webp) · [Landscape](../docs/skoldhast/shots/recovery/844x390.webp) · [Desktop](../docs/skoldhast/shots/recovery/1440x900.webp)
+
+- The first bookmark on the comet now starts the gallop. Previously interrupted arrivals recover too. Old bookmark names have a safe fallback in each book. A missing bookmark can no longer strand a player after the sea line or the disappearance of the rocket.
+- Ny forskare works from all three books. Similar names keep separate saves and switching researchers follows the selected player's adventure. An existing first-book save gets a confirmation before a chapter code replaces it. Creating a researcher respects the device's reduced motion setting.
+- The explanation of the pinned grass path stays readable alongside the push instruction. If both cannot fit, the instruction briefly waits. The existing dialogue, acting and puzzle solutions are unchanged.
+- The art list can be retried after an HTTP error. Drawings with damaged points no longer block a return to the shore. If access to browser storage disappears, the session can continue in memory.
+- All 576 tests passed, including a round trip through all 50 checkpoint names. The extra resume audit replayed 204 distinct snapshots in three variants each. Chromium checks covered all three titles, both text sizes, the complete voice inventory, the first ending and unlocks, puzzle controls, rotation and the last drawing. See the audit for commands and limits.
+- Next, try the downhill run, Blixtbron and the comet with a first-time player on physical phones. Browser emulation cannot measure how those moments feel under a thumb. No known progression blocker remains in the tested routes.
+- Frågor till Pappa. No decision needed.
+
+---
+
+## Seeing the next obstacle on a phone
+
+[Portrait before and after](../docs/skoldhast/shots/camera/390x844.webp) · [Landscape](../docs/skoldhast/shots/camera/844x390.webp) · [Desktop](../docs/skoldhast/shots/camera/1440x900.webp)
+
+- The first adventure shows about 4.4 horse lengths at rest and 5.9 at full gallop at 390 × 844. The forest and space views widen only where the existing view is tight. Story shots, the big leap, Orion’s lesson and the finale keep their own framing. Landscape and tablet sizes retain their previous camera.
+- On small upright screens the camera follows the distance actually travelled, easing the pan ahead of the horse. Previously a reduced motion gallop could outrun the camera at 320 × 568. With **Mindre rörelse** the first adventure keeps a steady distance through gait changes. Short phones use some of the extra painted ground under the page to clear the action button.
+- All 565 tests passed. The new browser check runs both ways across Stäppen at 320 × 568, 390 × 844 and 430 × 932. Other Chromium checks covered camera rotation and sky, water and the cave, map fragments, controls, Orion, the ice, Klo’s return after speaking and the climax. The speaker check now measures the settling time in game seconds and checks the restored zoom as well as position.
+- Next, try quick turns and the ditch with a thumb on a physical phone, including with the browser toolbar visible. The screenshots and tests use Chromium emulation. No known blocker.
+- Frågor till Pappa. No decision needed.
+
+---
+
 ## Following the clues and coming back
 
 [Release checks](../docs/skoldhast/release-check.md) · [Portrait](../docs/skoldhast/shots/finish/390x844.webp) · [Landscape](../docs/skoldhast/shots/finish/844x390.webp) · [Desktop](../docs/skoldhast/shots/finish/1440x900.webp)

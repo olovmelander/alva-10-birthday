@@ -14,6 +14,7 @@
  * dents, fog, the Moon hanging far too close), and Vintergatan (the comet's straight tail across the whole sky).
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
+import { clearControls, followX, phoneFollow, wideZoom } from '../../src/camera.mjs';
 import { pencilStyle, pencilPixi, resampleX } from '../../src/pencil-style.mjs';
 import { createAir } from '../../src/atmosphere.mjs';
 import { createKlo } from '../../src/klo.mjs';
@@ -1773,6 +1774,10 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             const u = clamp((G.puz.ride || 0) / def.ride.length, 0, 1);
             zoom *= F.has('ride_done') ? 0.8 : lerp(1.15, 0.5, Math.sqrt(u));
         }
+        const staged = S.id === 'vinter' || S.lesson || V.vista > 0.01 || V.earthrise > 0.01 || V.skyRise || V.bearStand
+            || (S.id === 'sudd' && F.has('climax') && !F.has('outline_gone'));
+        const phone = staged ? 0 : phoneFollow(W, H, G);
+        zoom = wideZoom(W, H, zoom, phone);
         const lift = portrait ? Math.max(h(1.2), (H / zoom) * 0.2) : h(1.2);
         let tx = snap.x + (snap.facing || 1) * Math.min(h(1.6), W / zoom * 0.12), ty = snap.y - (p.mode === 'swim' ? h(0.4) : lift);
         if (S.id === 'vinter' && !F.has('ride_done')) { tx = snap.x + (snap.facing || -1) * W / zoom * 0.22; ty = snap.y - H / zoom * 0.16; }
@@ -1865,9 +1870,10 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         const vw = W / zoom, vh = H / zoom;
         tx = vw >= b.x1 - b.x0 ? (b.x0 + b.x1) / 2 : clamp(tx, b.x0 + vw / 2, b.x1 - vw / 2);
         ty = vh >= b.y1 - b.y0 ? (b.y0 + b.y1) / 2 : clamp(ty, b.y0 + vh / 2, b.y1 - vh / 2);
-        if (cam.snap) { cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
+        if (phone && snap.mode !== 'swim') ty = clearControls(ty, snap.y, zoom, H, phone);
+        if (cam.snap) { cam.lastHeroX = snap.x; cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
         const k = 1 - Math.exp(-(G.lessMotion ? 3 : 4.5) * dt);
-        cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, k * 0.85); cam.zoom = lerp(cam.zoom, zoom, 1 - Math.exp(-2.5 * dt));
+        cam.x = followX(cam, snap.x, tx, k, phone); cam.y = lerp(cam.y, ty, k * 0.85); cam.zoom = lerp(cam.zoom, zoom, 1 - Math.exp(-2.5 * dt));
     }
 
     // --- a star-light picked up flies into Nova's kupa in the corner -------------------------------------------------------

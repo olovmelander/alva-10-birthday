@@ -13,6 +13,15 @@ import { SCENES, CHECKPOINTS, RELEASED_CHAPTER } from './content/world.mjs';
 
 const SWIM_PASSAGE_KEYS = ['vx', 'vy', 'hidden', 'hide', 'facing', 'submerge', 'speed', 'wetTimer'];
 
+// Only used for a retired or damaged bookmark. Valid backtracking stays intact.
+function recoveryCheckpoint(flags) {
+    if (flags.has('ended')) return 'beachEnd';
+    if (flags.has('p8_sea')) return 'lineWindow';
+    if (flags.has('ch2_end')) return 'viken';
+    if (flags.has('ch1_end')) return 'overlook';
+    return 'start';
+}
+
 export function createGame({ released = RELEASED_CHAPTER } = {}) {
     const listeners = new Map();
     const timers = [];
@@ -194,14 +203,21 @@ export function createGame({ released = RELEASED_CHAPTER } = {}) {
             // mutate the set in place: the story, the terrain and the view hold references to it
             G.flags.clear();
             for (const f of data.flags || []) G.flags.add(f);
-            G.checkpoint = CHECKPOINTS[data.checkpoint] ? data.checkpoint : 'start';
+            G.checkpoint = typeof data.checkpoint === 'string' && Object.hasOwn(CHECKPOINTS, data.checkpoint)
+                ? data.checkpoint : recoveryCheckpoint(G.flags);
+            // A missing bookmark in old profiles is read as 'start'. After
+            // the sea line has latched it cannot fire again to reopen the drawing.
+            if (G.flags.has('p8_sea') && !G.flags.has('ended')) G.checkpoint = 'lineWindow';
             Object.assign(G.puz, createPuzzleState());
-            Object.assign(G.puz, { deepest: data.puz?.deepest || 0, tally: data.puz?.tally || 0, shells: data.puz?.shells || {} });
+            const { deepest, tally, shells } = data.puz || {};
+            if (Number.isFinite(deepest) && deepest >= 0) G.puz.deepest = deepest;
+            if (Number.isSafeInteger(tally)) G.puz.tally = tally;
+            if (shells && typeof shells === 'object' && !Array.isArray(shells)) G.puz.shells = { ...shells };
             chapterFlags();
             const cp = CHECKPOINTS[G.checkpoint];
             G.goto(cp.scene, cp.spot || cp.at);
         },
-        setCheckpoint(name) { if (CHECKPOINTS[name]) { G.checkpoint = name; G.emit('checkpoint', { id: name }); } },
+        setCheckpoint(name) { if (Object.hasOwn(CHECKPOINTS, name)) { G.checkpoint = name; G.emit('checkpoint', { id: name }); } },
         /**
          * Move the sköldhäst to another place on this page, keeping the same player object: "Jag har fastnat".
          * (6 November: it used G.goto, whose new player made every beat that watches its player give up for good,

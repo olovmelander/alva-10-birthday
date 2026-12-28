@@ -27,6 +27,8 @@ test('Äventyr 3: a robot plays the whole adventure over five pages, to the ten 
     assert.equal(G.lights(), 9, 'nine lights before the white');
     await route.travel(R, 'sudd', 2.4);
     await route.white(R);
+    let cometSave;
+    G.on('checkpoint', ({ id }) => { if (id === 'tailTip' && !cometSave) cometSave = G.serialize(); });
     await route.climax(R, {
         checks: async (r) => {
             const nb = r.story.notebook();
@@ -43,6 +45,7 @@ test('Äventyr 3: a robot plays the whole adventure over five pages, to the ten 
                 'the climax is one unit for the save');
         }
     });
+    assert.ok(cometSave.flags.includes('ride'), 'the first checkpoint on the comet must start the great gallop even if the fade-in is interrupted');
     const heard = lines => R.log.find(l => l.kind === 'say' && l.lines[0] === lines[0]);
     assert.equal(heard(STORY.sudd2).answered, false, 'let Suddet explain before the book gives away the answer');
     assert.equal(heard(STORY.notes).answered, true, 'the answer follows the confession');
@@ -130,9 +133,11 @@ test('a save closed in the middle of the scare opens on Smulhögen with the Moon
 
 test('the great gallop: stopping loses nothing, and a missed catch comes round again', { timeout: 300000 }, async () => {
     const R = createRobot();
-    for (const f of ['b:arrive', 'breakfast', 'self_drawn', 'tenth_drawn', 'ride', ...LIGHT_IDS.map(id => 'light_' + id)]) R.G.flags.add(f);
+    for (const f of ['b:arrive', 'breakfast', 'self_drawn', 'tenth_drawn', ...LIGHT_IDS.map(id => 'light_' + id)]) R.G.flags.add(f);
     R.G.checkpoint = 'tailTip';
+    // An older version wrote the comet's first bookmark before enabling the ride.
     R.G.restore(R.G.serialize());
+    assert.ok(R.has('ride'));
     R.story.start();
     await R.settle();
     await R.hold(4, { x: -1 });

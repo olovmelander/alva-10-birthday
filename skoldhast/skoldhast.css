@@ -1339,8 +1339,12 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-context-meter::-moz-progress-bar { background: var(--sk-meter); }
 .sk-context-guide[hidden], .sk-context-guide [hidden] { display: none !important; }
 .sk-guide:has(.sk-tip.on) .sk-context-guide { visibility: hidden; }
+/* An aside needs space for its whole line, even with Större text. */
+.sk-guide.sk-borrow-goal:has(.sk-think.on) .sk-context-guide { transform: translateY(var(--sk-help-shift)); }
+.sk-guide.sk-borrow-goal:has(.sk-think.on ~ .sk-context-guide:not([hidden])) .sk-goal { visibility: hidden; }
+.sk-guide.sk-defer-help:has(.sk-think.on) .sk-context-guide { visibility: hidden; }
 /* These messages share the same space. Finish the outgoing one when the instruction returns. */
-.sk-guide:has(.sk-context-guide:not([hidden])) :is(.sk-hintbubble, .sk-tip):not(.on) { transition: none; }
+.sk-guide:has(.sk-context-guide:not([hidden])) :is(.sk-hintbubble, .sk-tip, .sk-think):not(.on) { transition: none; }
 .big-text .sk-context-guide { font-size: 20px; }
 .big-text .sk-context-control { font-size: 17px; }
 @media (orientation: landscape) {

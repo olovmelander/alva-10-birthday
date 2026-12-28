@@ -14,6 +14,7 @@
  * a faint one with less motion.
  */
 import { HL, cond, heightOn } from '../../src/sim.mjs';
+import { clearControls, followX, phoneFollow, wideZoom } from '../../src/camera.mjs';
 import { pencilStyle, pencilPixi, raggedBand, resampleX } from '../../src/pencil-style.mjs';
 import { createAir, MOODS } from '../../src/atmosphere.mjs';
 import { createWaterLight } from '../../src/scenery.mjs';
@@ -2783,6 +2784,8 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         const p = G.player;
         if (p.mode === 'swim') zoom *= 0.9;
         if (S.id === 'skog' && p.x < h(26) && p.y < h(-1.5)) zoom *= 0.82; // the giant tree: see the branches above
+        const phone = phoneFollow(W, H, G);
+        zoom = wideZoom(W, H, zoom, phone);
         const lift = H > W * 1.15 ? Math.max(h(1.2), (H / zoom) * 0.2) : h(1.2); // portrait: ground at about 70 % of the height
         let tx = snap.x + (snap.facing || 1) * Math.min(h(1.6), W / zoom * 0.12), ty = snap.y - (p.mode === 'swim' ? h(0.2) : lift);
         const hint = G.camHint;
@@ -2808,9 +2811,10 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         const vw = W / zoom, vh = H / zoom;
         tx = vw >= b.x1 - b.x0 ? (b.x0 + b.x1) / 2 : clamp(tx, b.x0 + vw / 2, b.x1 - vw / 2);
         ty = vh >= b.y1 - b.y0 ? (b.y0 + b.y1) / 2 : clamp(ty, b.y0 + vh / 2, b.y1 - vh / 2);
-        if (cam.snap) { cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
+        if (phone && snap.mode !== 'swim') ty = clearControls(ty, snap.y, zoom, H, phone);
+        if (cam.snap) { cam.lastHeroX = snap.x; cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
         const k = 1 - Math.exp(-(G.lessMotion ? 3 : 4.5) * dt);
-        cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, k * 0.85); cam.zoom = lerp(cam.zoom, zoom, 1 - Math.exp(-2.5 * dt));
+        cam.x = followX(cam, snap.x, tx, k, phone); cam.y = lerp(cam.y, ty, k * 0.85); cam.zoom = lerp(cam.zoom, zoom, 1 - Math.exp(-2.5 * dt));
     }
 
     function lightning(strength = 0.6) {

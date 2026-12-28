@@ -15,6 +15,15 @@ const SWIM_KEYS = ['vx', 'vy', 'hidden', 'hide', 'facing', 'submerge', 'speed', 
 // moment-to-moment states kept as flags (so the sim's conditions can read them), never saved
 const TRANSIENT = new Set(['flash', 'tailwind']);
 
+// Only used for a retired or damaged bookmark. Valid backtracking stays intact.
+function recoveryCheckpoint(flags) {
+    if (flags.has('ended') || flags.has('cloud_met')) return 'nest';
+    if (flags.has('visited_topp')) return 'topp';
+    if (flags.has('visited_kristall')) return 'kristall';
+    if (flags.has('visited_skog')) return 'skog';
+    return 'start';
+}
+
 export function createGame() {
     const listeners = new Map();
     const timers = [];
@@ -140,13 +149,14 @@ export function createGame() {
         restore(data) {
             G.flags.clear();
             for (const f of data.flags || []) G.flags.add(f);
-            G.checkpoint = CHECKPOINTS[data.checkpoint] ? data.checkpoint : 'start';
+            G.checkpoint = typeof data.checkpoint === 'string' && Object.hasOwn(CHECKPOINTS, data.checkpoint)
+                ? data.checkpoint : recoveryCheckpoint(G.flags);
             Object.assign(G.puz, createPuzzleState());
             restorePuzzles(G, data.puz || {});
             const cp = CHECKPOINTS[G.checkpoint];
             G.goto(cp.scene, cp.spot || cp.at);
         },
-        setCheckpoint(name) { if (CHECKPOINTS[name] && G.checkpoint !== name) { G.checkpoint = name; G.emit('checkpoint', { id: name }); } },
+        setCheckpoint(name) { if (Object.hasOwn(CHECKPOINTS, name) && G.checkpoint !== name) { G.checkpoint = name; G.emit('checkpoint', { id: name }); } },
 
         /** "Jag har fastnat": the nearest other checkpoint or spawn in this scene. */
         safeSpot() {

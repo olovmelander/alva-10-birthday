@@ -20,8 +20,8 @@ import { createUI } from './ui.mjs';
 import { createGuide } from './guide.mjs';
 import { createInput, upMeansHop } from './input.mjs';
 import { createPressQueue } from './presses.mjs';
-import { createSave, codeToChapter, CODE_RESTORE } from './save.mjs';
-import { ADVENTURES, FIRST_ADVENTURE, adventureStatus } from './adventures.mjs';
+import { createSave, defaultSettings, CODE_RESTORE } from './save.mjs';
+import { ADVENTURES, FIRST_ADVENTURE, adventureStatus, preferredAdventure } from './adventures.mjs';
 import { createStory } from './story.mjs';
 import { createAssets } from './assets.mjs';
 import { createTable } from './prologue.mjs';
@@ -29,6 +29,7 @@ import { countPencils, totalPencils, pencilProgress, createPuzzleState } from '.
 import { UI, BALK, CAPTIONS, FAMILY, JOURNAL, KLO_COMPANION, STORY, ADVENTURE_UI } from './content/sv.mjs';
 import { CHECKPOINTS } from './content/world.mjs';
 import { createUserCloud, cloudColor, cloudPoints } from './user-cloud.mjs';
+import { savedStrokePoints } from './drawing-geometry.mjs';
 import { createKloCompanion, normalizeKloHelpMode } from './klo-companion.mjs';
 import { createKloUI } from './klo-ui.mjs';
 import { createVoice } from './voice.mjs';
@@ -38,7 +39,6 @@ const SCENE_BUNDLES = { land: ['land'], kelp: ['sea', 'bay'], viken: ['bay', 'se
 // the notebook's page order: going on turns the page forward, going back turns it back
 const PAGE = { land: 1, kelp: 2, viken: 3 };
 
-const DEFAULT_SETTINGS = { help: 'ask', holdGallop: false, followFinger: false, holdToHide: false, bigText: false, lessMotion: false, music: 0.8, sfx: 0.9, voice: 1 };
 
 export function createGame({ host = document.body, assetBase = './skoldhast/', released, onClose,
     saver: sharedSaver, adventureId = FIRST_ADVENTURE, slotId, onChooseAdventure, onSlotChange, onRestart } = {}) {
@@ -48,7 +48,8 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
     let glLostAt = 0, glPrompt = null;
     let audioTheme = null;
     let slot = { id: 'alva', label: UI.slotAlva };
-    let settings = { ...DEFAULT_SETTINGS, lessMotion: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches };
+    const defaults = defaultSettings();
+    let settings = { ...defaults };
     let inputDevice = 'keys';
     let thinRuleUntil = 0;      // the first unfinished-line thought is not cut short by the next refusal
     let waterCrossing = null; // { from, to } between the exit and the scene change it causes
@@ -348,7 +349,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         const loaded = saver.load(slot.id, adventureId);
         const hasSave = !!loaded?.data;
         const profile = saver.loadProfile(slot.id)?.data;
-        if (profile?.settings) settings = { ...DEFAULT_SETTINGS, ...profile.settings };
+        if (profile?.settings) settings = { ...defaults, ...profile.settings };
         applySettings();
         // Both phone orientations are playable. A timed rotation note would
         // spill over the title and cover the opening's first drawing prompt.
@@ -359,7 +360,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
             onBegin: () => { resumeAudio(); newGame(); },
             onContinue: () => { resumeAudio(); continueGame(loaded.data); },
             onSwitch: (done) => ui.slotPicker(slotList(), (id) => { done(); pickSlot(id); }, (name) => { done(); newSlot(name); }),
-            onCode: (text) => { const n = codeToChapter(text); if (!n) return false; resumeAudio(); restoreCode(n); return true; }
+            onCode: (chapter) => { resumeAudio(); restoreCode(chapter); }
         });
         if (loaded?.corrupt) {
             ui.toast(UI.badSave, 5000);
@@ -373,7 +374,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
     }
     function pickSlot(id) {
         const profile = saver.loadProfile(id)?.data;
-        const preferred = adventureStatus(profile?.activeAdventure, profile).playable ? profile.activeAdventure : FIRST_ADVENTURE;
+        const preferred = preferredAdventure(profile);
         if (preferred !== adventureId && onChooseAdventure) {
             // Keep the old player selected until the launcher has saved and
             // closed this runtime; its progress must never be written to id.
@@ -385,17 +386,17 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         selectedSlotId = id;
         onSlotChange?.(id);
         const loaded = saver.load(id, adventureId);
-        settings = { ...DEFAULT_SETTINGS, ...(profile?.settings || {}) };
+        settings = { ...defaults, ...profile?.settings };
         applySettings();
         resumeAudio();
         if (loaded?.data) continueGame(loaded.data); else newGame();
     }
     function newSlot(name) {
-        const id = 'r-' + name.toLowerCase().replace(/[^a-zåäö0-9]+/g, '-').slice(0, 16);
+        const id = saver.createResearcher(name);
         slot = { id, label: name };
         selectedSlotId = id;
         onSlotChange?.(id);
-        settings = { ...DEFAULT_SETTINGS };
+        settings = { ...defaults };
         applySettings();
         resumeAudio();
         newGame();
@@ -474,7 +475,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         hydrating = true;
         resetLogic();
         note = data.note || '';
-        if (data.settings) settings = { ...DEFAULT_SETTINGS, ...data.settings };
+        if (data.settings) settings = { ...defaults, ...data.settings };
         applySettings();
         G.restore(data);
         companion?.restore(data.companionHints);
@@ -520,13 +521,15 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
             const pad = 12, w = Math.ceil(x1 - x0 + pad * 2), h = Math.ceil(y1 - y0 + pad * 2);
-            const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
-            const c = cv.getContext('2d'); c.scale(2, 2); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = color; c.lineWidth = 4.5;
+            const scale = Math.min(2, 1280 / Math.max(w, h));
+            const cv = document.createElement('canvas');
+            cv.width = Math.ceil(w * scale); cv.height = Math.ceil(h * scale);
+            const c = cv.getContext('2d'); c.scale(scale, scale); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = color; c.lineWidth = 4.5;
             c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x - x0 + pad, y - y0 + pad) : c.moveTo(x - x0 + pad, y - y0 + pad))); c.stroke();
             return PIXI.Texture.from(cv);
         };
-        G.userStrokes = { ...strokes, cloud: cloudPoints(strokes.cloud), cloudColor: cloudColor(strokes.cloudColor) };
-        G.userGull = make(strokes.gull, '#4d6e8c');
+        G.userStrokes = { ...strokes, gull: savedStrokePoints(strokes.gull), cloud: cloudPoints(strokes.cloud), cloudColor: cloudColor(strokes.cloudColor) };
+        G.userGull = make(G.userStrokes.gull, '#4d6e8c');
         G.userCloud = createUserCloud(PIXI, G.userStrokes.cloud, G.userStrokes.cloudColor)?.texture || null;
     }
 

@@ -112,7 +112,7 @@ export function createA2UI(host, { assetBase, handlers, voice = null }) {
             }, { kind: 'confirm' });
         }, hasSave ? '' : 'primary big'));
         if (onAdventures) bb.append(B(ADVENTURE_UI.choose, onAdventures, 'sk-choose-adventure'));
-        if (onSwitch && (hasSave || slots.length > 1)) bb.append(B(BOOK.switchResearcher, () => onSwitch(() => t.remove())));
+        if (onSwitch && (hasSave || slots.length > 0)) bb.append(B(BOOK.switchResearcher, () => onSwitch(() => t.remove())));
         bb.append(B(WORDS.back, () => handlers.quit(), 'quiet'));
         const credit = el('p', 'sk-title-credit', WORDS.credit);
         paper.append(head, bb, credit);

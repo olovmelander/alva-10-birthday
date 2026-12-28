@@ -8,6 +8,7 @@
   "src/audio.mjs",
   "src/backdrop-layout.mjs",
   "src/beach-play.mjs",
+  "src/camera.mjs",
   "src/cloud-sky.mjs",
   "src/coastal-cave.mjs",
   "src/content/sv.mjs",

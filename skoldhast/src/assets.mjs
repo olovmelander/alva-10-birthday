@@ -22,7 +22,9 @@ export function createAssets(PIXI, base) {
 
     async function init() {
         const res = await fetch(url('manifest.json'), { cache: 'no-cache' });
-        manifest = res.ok ? await res.json() : { atlases: {}, images: {}, data: {} };
+        // A missing manifest loses every drawing. Use the book's existing retry screen.
+        if (!res.ok) throw new Error(`Sköldhästen manifest HTTP ${res.status}`);
+        manifest = await res.json();
         return manifest;
     }
 
