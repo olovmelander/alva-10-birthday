@@ -1,3 +1,16 @@
+## Following the clues and coming back
+
+[Release checks](../docs/skoldhast/release-check.md) · [Portrait](../docs/skoldhast/shots/finish/390x844.webp) · [Landscape](../docs/skoldhast/shots/finish/844x390.webp) · [Desktop](../docs/skoldhast/shots/finish/1440x900.webp)
+
+- The folded path hint puts the player to the left of the stone and asks for one push. On a small screen the hint can borrow the goal’s space and follows the camera. In the cave a gold spark travels to the next plate. Steady rays take its place with reduced motion.
+- After a wrong step at Orion, **Visa igen** lets Nova show the sequence again. Each number disappears with its light. Suddet gets to say “Jag hjälper till” before the answer turns up in the notebook.
+- Numbered stars save as the finger reaches them. A rotation or lost focus releases held controls and preserves the lit stars. **Rita om** still starts over. Tukankrabban’s wait adds up across visits to free play. The envelope stays until the player sees the letter. Earlier saves with a delivered letter get one unread notice.
+- All 560 tests passed. Browser checks covered launching, both camera directions, touch, drawing, the puzzles, the letter and the packaged game. The 1,512 recording entries matched the originals and the text fit at five screen sizes with both type sizes. The gallery uses saved and staged scenes in Chromium.
+- Next, watch a first-time player on a physical phone. Can they find the next crystal, replay Orion and spot the envelope without help? No physical playtest took place.
+- Frågor till Pappa. No decision needed. This is a local review build.
+
+---
+
 ## Swedish story and puzzle review
 
 [Chapter notes and first-play questions in Swedish](../docs/skoldhast/dialogue-audit.md) · [Portrait](../docs/skoldhast/shots/story/390x844.webp) · [Landscape](../docs/skoldhast/shots/story/844x390.webp) · [Desktop](../docs/skoldhast/shots/story/1440x900.webp)

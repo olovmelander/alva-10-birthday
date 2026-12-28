@@ -249,6 +249,9 @@ test('a gamepad plays, navigates menus and reports itself as the device in use',
     tick();
     const walk = input.state().x;
     assert.ok(walk > 0.2 && walk < 0.72, 'a half-pushed stick walks or trots');
+    gp.connected = false; tick();
+    assert.equal(input.state().x, 0, 'unplugging during a slow walk stops the horse');
+    gp.connected = true;
     gp.axes[0] = 0; buttons[PAD.right].pressed = true;
     tick();
     assert.equal(input.state().x, 1, 'the D-pad is a full press');

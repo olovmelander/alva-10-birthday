@@ -1339,6 +1339,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-context-meter::-moz-progress-bar { background: var(--sk-meter); }
 .sk-context-guide[hidden], .sk-context-guide [hidden] { display: none !important; }
 .sk-guide:has(.sk-tip.on) .sk-context-guide { visibility: hidden; }
+/* These messages share the same space. Finish the outgoing one when the instruction returns. */
+.sk-guide:has(.sk-context-guide:not([hidden])) :is(.sk-hintbubble, .sk-tip):not(.on) { transition: none; }
 .big-text .sk-context-guide { font-size: 20px; }
 .big-text .sk-context-control { font-size: 17px; }
 @media (orientation: landscape) {
@@ -1346,7 +1348,8 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
         bottom: calc(max(18px, env(safe-area-inset-bottom)) + 188px); width: min(276px, calc(100% - 36px)); }
 }
 
-.sk-guide:has(.sk-hintbubble.on) .sk-context-guide, .sk-ui:has(.sk-toast.on) .sk-context-guide { visibility: hidden; }
+/* The note stays on the page during its fade. Keep the guidance out of its way until it leaves. */
+.sk-guide:has(.sk-hintbubble.on) .sk-context-guide, .sk-ui:has(.sk-toast) .sk-context-guide { visibility: hidden; }
 
 @media (orientation: landscape) {
     .sk-context-guide[data-side="left"] { left: max(18px, env(safe-area-inset-left)); right: auto; }
@@ -1374,6 +1377,44 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 }
 @media (max-width: 340px) {
     .sk-mapbook-piece { flex-direction: row; justify-content: flex-start; gap: 10px; padding-inline: 10px; }
+}
+
+/* On a small phone the next step takes the goal note's place while help is open.
+   The journal, Klo and pause must remain reachable, even with large type. */
+@media (orientation: portrait) and (max-height: 680px), (orientation: landscape) and (max-height: 450px) {
+    .sk-has-klo-ui .sk-guide:has(.sk-context-guide:not([hidden])) .sk-goal { display: none; }
+    .sk-has-klo-ui .sk-context-guide { top: max(76px, calc(env(safe-area-inset-top) + 66px)); bottom: auto; }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+    .sk-has-klo-ui .sk-context-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 6px 9px; line-height: 1.12; }
+    .sk-has-klo-ui .sk-context-text { width: 100%; }
+    .sk-has-klo-ui .sk-context-progress { flex: 1 1 144px; gap: 5px; font-size: calc(15px * var(--fz)); }
+    .sk-has-klo-ui .sk-context-progress, .sk-has-klo-ui .sk-context-control { margin: 0; }
+    .sk-has-klo-ui .sk-context-meter { width: 42px; }
+    .sk-has-klo-ui .sk-context-guide .sk-help-dismiss { margin: 0 0 -4px; }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+    .sk-has-klo-ui .sk-context-guide {
+        --clear-left: var(--sk-klo-clearance, 224px);
+        --clear-right: calc(max(14px, env(safe-area-inset-right)) + 94px);
+        top: max(8px, env(safe-area-inset-top)); right: var(--clear-right);
+        width: min(460px, calc(100% - var(--clear-left) - var(--clear-right)));
+        padding: 6px 10px; line-height: 1.12;
+    }
+    .sk-has-klo-ui .sk-context-guide[data-side="left"] { left: var(--clear-left); right: auto; }
+    .sk-has-klo-ui .sk-context-progress { margin-top: 3px; }
+    .sk-has-klo-ui .sk-context-guide:has(.sk-help-dismiss:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .sk-has-klo-ui .sk-context-text { grid-column: 1 / -1; }
+    .sk-has-klo-ui .sk-context-guide .sk-help-dismiss { grid-column: 2; grid-row: 2 / span 2; margin: 0 -4px -4px 4px; }
+}
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 700px) {
+    .sk-has-klo-ui .sk-context-guide { width: min(31%, 290px); }
+    .sk-has-klo-ui .sk-context-guide[data-side="left"] {
+        left: max(16px, env(safe-area-inset-left)); top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    }
+}
+@media (orientation: landscape) and (max-width: 650px) {
+    .sk-has-klo-ui:has(.sk-context-guide:not([hidden])) .sk-klo-claw { display: none; }
 }
 
 /* Klo's field notebook: a small page in the world, with the performance left visible. */

@@ -222,7 +222,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     const ui = createNotebookUI(host, {
         voice,
         assetBase,
-        actionIcons: [[SV.CONTEXT.travel, 'rocket']],
+        actionIcons: [[SV.CONTEXT.travel, 'rocket'], [SV.CONTEXT.replay, 'replay']],
         handlers: {
             ...handlers,
             printLine: SV.printLine,
@@ -238,6 +238,20 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
     });
     const root = ui.root;
     root.classList.add('a3');
+    const book = ui.hud.querySelector('.sk-journal-btn');
+    const envelope = svgBox('a3-mail-badge', `<svg viewBox="0 0 40 32" fill="#fff5ce" stroke="#48334e" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M3 4 37 3 38 28 2 29Z"/>
+        <path d="M3 4 19 19 37 3Z" fill="#ffda77"/>
+        <path d="m3 28 12-12m10 0 12 11" fill="none"/>
+        <path d="M20 24C5 16 15 8 20 14C26 7 34 17 20 24Z" fill="#ec6961" stroke-width="1.6"/>
+    </svg>`);
+    envelope.hidden = true;
+    book.append(envelope);
+    function setMail(unread) {
+        if (envelope.hidden === !unread) return;
+        envelope.hidden = !unread;
+        book.setAttribute('aria-label', unread ? NOTEBOOK.unread : BOOK.journal);
+    }
     const img = (name) => new URL(`${assetBase}assets/${name}.webp`, document.baseURI).href;
     const guide = createGuide(root, { img, portrait: ui.portrait, speakerName: ui.speakerName, heroScreen: () => handlers.heroScreen?.(), onGoalTap: () => handlers.openJournal(), voice });
     guide.show(false);
@@ -399,7 +413,13 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
         } = state;
         const found = secrets.filter(s => s.found).length;
         const rubbed = notesRubbed && !notesInk;
-        let turn = () => {};
+        let turn = () => {}, watchReply, unread = !!state.readAnswer;
+        function readReply() {
+            if (!unread) return;
+            unread = false;
+            watchReply?.disconnect();
+            state.readAnswer();
+        }
         const lit = Array.from({ length: 10 }, (_, i) => (under.length ? !!under[i] : i < lights));
         const pages = [
             // Framsida: the title, Nova's face (grumpy), the first line of the new page, the team
@@ -429,6 +449,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
                         const reply = root.querySelector('.a3-postcard.answer');
                         if (!reply) return;
                         reply.focus({ preventScroll: true });
+                        readReply();
                         // Move only the paper, never the game or the browser viewport behind the book.
                         const page = reply.closest('.sk-j-page');
                         page.scrollTop = reply.offsetTop - Math.max(8, (page.clientHeight - reply.offsetHeight) / 2);
@@ -613,7 +634,17 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
                     for (const id of cards) {
                         if (!POSTCARDS[id]) continue;
                         const card = el('div', 'a3-postcard' + (id === 'answer' ? ' answer' : ''));
-                        if (id === 'answer') card.tabIndex = -1;
+                        if (id === 'answer') {
+                            card.tabIndex = -1;
+                            // Reading by scrolling through the postcards counts too. Opening the cover doesn't.
+                            if (unread && typeof IntersectionObserver === 'function') {
+                                watchReply?.disconnect();
+                                watchReply = new IntersectionObserver(([entry]) => {
+                                    if (card.isConnected && entry.intersectionRatio >= 0.6) readReply();
+                                }, { threshold: 0.6 });
+                                watchReply.observe(card);
+                            }
+                        }
                         card.append(svgBox('a3-stamp-art', stampSvg(id)), el('p', '', POSTCARDS[id]));
                         box.append(card);
                     }
@@ -647,7 +678,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
         const cls = 'a3-book' + (rubbed ? ' a3-rubbed' : '');
         ui.book({
             pages, tabs: (NB.tabs || []).map((label, i) => ({ label, icon: TAB_ICONS[i] })), head: NB.head, page: FIRST_PAGE,
-            insideCover, bind: (go) => { turn = go; }, focusTab: true, cls, onClose: handlers.resume
+            insideCover, bind: (go) => { turn = go; }, focusTab: true, cls, onClose: () => { watchReply?.disconnect(); handlers.resume?.(); }
         });
     }
 
@@ -701,7 +732,7 @@ export function createA3UI(host, { assetBase, handlers, voice = null }) {
 
     const destroyBook = ui.destroy;
     return Object.assign(ui, {
-        guide, setLights, title, journal, travel, ending, names: NAMES,
+        guide, setLights, setMail, title, journal, travel, ending, names: NAMES,
         /** While the Moon is rubbed out the counter steps aside: on a phone on its side it lay over the Moon's eye. */
         setCinema(on) { if (kupa.classList.contains('aside') !== !!on) kupa.classList.toggle('aside', !!on); },
         /** Mira has drawn Suddet's eyes (after the finale): its face on the speaker tab has them from now on. */

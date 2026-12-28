@@ -53,6 +53,9 @@ const glyphs = {
         <ellipse cx="20" cy="17" rx="12" ry="14" fill="#ffda59"/>
         <path d="M23 7q-9-2-11 8" stroke="#fff9cd" stroke-width="3"/>
         <path d="m21 10 2 5 5 1-4 4 1 5-5-3-5 2 1-5-3-4 5-1Z" fill="#ed9842" stroke="#ac6125" stroke-width="1.3"/>`,
+    replay: `<path d="M6 17A13 13 0 1 1 10 27" stroke-width="3"/>
+        <path d="M2 12 6 21 14 14Z" fill="#88b9d1"/>
+        <path d="m20 8 3 6 6 1-5 5 1 6-6-3-6 3 2-7-5-4 7-1Z" fill="#ffda66"/>`,
     rocket: `<path d="m11 18-7 3 9-11 7 1 7 7-1 7-10 7 1-8" fill="#e78144"/>
         <path d="M10 19Q20 2 34 3q-2 15-17 22Z" fill="#fffcf4"/>
         <circle cx="23" cy="13" r="4" fill="#75b9de"/>

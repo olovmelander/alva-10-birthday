@@ -79,3 +79,19 @@ test('follow-finger capture is released on blur and cannot steer on focus return
     fire(canvas, 'pointermove', { pointerId: 3, clientX: 700, clientY: 200 });
     assert.equal(input.state().x, 0);
 });
+
+test('rotation drops live steering and a queued push, while a toolbar resize keeps both fingers', t => {
+    const { ui, win, input } = harness(t);
+    fire(ui.stickZone, 'pointerdown', { pointerId: 1, clientX: 40, clientY: 80 });
+    fire(ui.stickZone, 'pointermove', { pointerId: 1, clientX: 98, clientY: 80 });
+    fire(ui.actBtn, 'pointerdown', { pointerId: 2 });
+    win.innerHeight -= 40;
+    fire(win, 'resize');
+    assert.equal(input.state().x, 1);
+    assert.ok(input.state().actHeld);
+    win.innerWidth = 390; win.innerHeight = 844;
+    fire(win, 'resize');
+    assert.equal(ui.stickZone.captured.size + ui.actBtn.captured.size, 0);
+    assert.equal(input.state().x, 0);
+    assert.ok(!input.state().actHeld && !input.consume().act);
+});

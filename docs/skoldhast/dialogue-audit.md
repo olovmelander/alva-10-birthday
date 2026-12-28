@@ -40,6 +40,16 @@ Den här genomgången innehåller hela slutet. [Stående mobil](shots/story/390x
 - `node tests/browser/skoldhast-story.mjs` provar var och en av de 1 512 texterna på spelets riktiga samtalskort. Även korta ljudtexter och tankar får plats där. Två textstorlekar på fem skärmstorlekar ger 15 120 visningar. Testet kontrollerar också stjärnorna och länken till vykortet, med och utan animerad sidvändning.
 - Skärmbilderna är tagna i Chromium med sparade spel och utvalda scener. Replikerna på månen är ett och samma samtal i tre steg. Skärmarna är simulerade och samtalskorten visar textens utrymme. De säger inget säkert om hur snabbt en förstagångsspelare läser.
 
+## Efter genomgången
+
+[Stående mobil](shots/finish/390x844.webp) · [Liggande mobil](shots/finish/844x390.webp) · [Dator](shots/finish/1440x900.webp)
+
+- Vid den vikta stigen räcker en enda knuff. Den som ber Klo om hela lösningen får veta på vilken sida av stenen man ska stå. På små skärmar får hjälpen låna platsen där målet brukar stå.
+- I grottan går en gnista från den tända kristallen till nästa. Med färre rörelser syns i stället fasta strålar. Först när alla tre lyser glittrar de tillsammans.
+- Vid Orions bälte visar Nova ordningen en gång till när man väljer **Visa igen**. Siffran syns bara medan stjärnan blinkar. Efter ett felsteg får Nova första turen igen.
+- Suddet hinner säga ”Jag hjälper till” innan svaret hamnar i dagboken. Vid kratern får man behålla alla stjärnor som redan lyser, även om man vänder på mobilen mitt i ett streck.
+- Tukankrabban svarar även om man bara spelar en liten stund i taget efter slutet. Kuvertet sitter kvar på boken tills man har öppnat svaret eller bläddrat fram till det.
+
 ## Nästa provspelning
 
 1. Låt en ny spelare prova utan förklaringar. Vid den vikta stigen och Orions bälte, vänta och se vad spelaren själv provar efter ett misslyckande. Om samma ledtråd missas flera gånger, undersök först om den går att se medan händerna styr.

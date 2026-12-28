@@ -61,12 +61,27 @@ try {
     await page.locator('.sk-draw-redo').tap();
     assert.equal(await progress(), '0');
     assert.ok(!(await saved()).adventures['adventure-3'].puz.joinedStars);
-    for (let i = 0; i < 9; i++) await touch(i);
+    const finger = await page.context().newCDPSession(page);
+    const drag = async (type, index) => {
+        const [x, y] = await page.evaluate(i => window.__skoldhast.debug.view.drawGuide('constellation').anchors[i], index);
+        await finger.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
+    };
+    await drag('touchStart', 0);
+    await drag('touchMove', 1);
+    assert.equal((await saved()).adventures['adventure-3'].puz.joinedStars, 2);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    assert.equal(await progress(), '2', 'losing focus keeps the stars already lit');
+    for (let i = 2; i < 7; i++) await touch(i);
+    await drag('touchStart', 7);
+    await drag('touchMove', 8);
     assert.equal(await progress(), '9');
     assert.equal((await saved()).adventures['adventure-3'].puz.joinedStars, 9);
-    console.log('Reset cleared the first attempt. Nine stars saved in landscape.');
-
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => !document.querySelector('.sk-draw.drawing'));
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    assert.equal(await progress(), '9', 'rotation during a stroke keeps the current count');
+    console.log('Reset, blur and rotation before lifting a finger all kept the right number of stars.');
     await page.reload();
     await enter();
     assert.equal(await progress(), '9');

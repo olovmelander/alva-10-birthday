@@ -133,6 +133,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         view = createView(PIXI, app, { assets, G, heroFactory, eggTarget: () => ui?.eggTarget?.(app.canvas, app.screen) });
         setDevice(window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys');
         input = createInput(el, ui, {
+            onInterrupt: presses.clear,
             canvas: app.canvas,
             settings: () => settings,
             mode: () => G?.player?.mode,

@@ -933,6 +933,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             }
             lineAlong(rays, top.map(([x, y]) => [x - cx, y - cy])).stroke(pen.line(0xffedac, 10));
             L.objects.addChild(rays);
+            rays.label = 'crystal-rays-' + s.crystal;
             S.crystalPlates = S.crystalPlates || [];
             S.crystalPlates.push({ id: s.crystal, glow, shine, cx, cy, rays, sockets });
         } else if (s.crystalBridge || s.lightBridge) {
@@ -2395,11 +2396,47 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         for (const w of [...waiters]) if (w.test()) { waiters.delete(w); w.resolve(); }
     }
 
+    // The next crystal can be behind the player. Carry its gold light from the last strike.
+    function crystalLit({ id }) {
+        if (!S?.crystalPlates) return;
+        const next = S.def.crystals.plates.find(key => !G.flags.has(key));
+        const from = S.crystalPlates.find(p => p.id === id);
+        const to = S.crystalPlates.find(p => p.id === next);
+        if (!to) {
+            for (const cp of S.crystalPlates) emit('star', cp.cx, cp.cy - 10, 4, { speed: 160, gravity: 30, life: 1 });
+            return;
+        }
+        if (!from || G.lessMotion) return;
+        S.crystalSparks ||= Array.from({ length: 7 }, (_, i) => {
+            const spark = new RAW.Sprite(i === 0 ? TX.alvaStar : i % 2 ? TX.mote : TX.star);
+            spark.anchor.set(0.5);
+            spark.label = 'crystal-spark-' + i;
+            spark.visible = false;
+            L.fx.addChild(spark);
+            return spark;
+        });
+        S.crystalTrail = { from, to, start: G.time };
+    }
+
     function stepNewPages(dt, t, F, rm, snap) {
         // K1: each crystal plate glows as it rings; the chasm lightens once all three are lit
         if (S.crystalPlates) {
             const need = S.def.crystals?.beats || 2, allLit = F.has('k1_lit');
             const next = allLit ? null : S.def.crystals?.plates.find(c => !F.has(c));
+            if (S.crystalTrail) {
+                const { from, to, start } = S.crystalTrail;
+                const age = t - start;
+                const done = rm || next !== to.id || age > 1.15;
+                S.crystalSparks.forEach((s, i) => {
+                    const u = (age - 0.06 * i) / 0.78;
+                    s.visible = !done && u >= 0 && u < 1;
+                    if (!s.visible) return;
+                    s.position.set(lerp(from.cx, to.cx, u), lerp(from.cy, to.cy, u) - h(0.36 + 1.1 * 4 * u * (1 - u)));
+                    s.alpha = (1 - i * 0.09) * Math.min(1, (1 - u) * 7);
+                    s.scale.set((i ? 1.6 - i * 0.09 : 2.4) * clamp(0.3 / cam.zoom, 0.7, 1.6));
+                });
+                if (done) S.crystalTrail = null;
+            }
             for (const cp of S.crystalPlates) {
                 const n = allLit || F.has(cp.id) ? need : Math.min(need, G.puz.crystal?.[cp.id] || 0);
                 const blink = cp.id === next ? (rm ? 0.5 : 0.28 + 0.34 * (0.5 + 0.5 * Math.sin(t * 5))) : 0;
@@ -3006,7 +3043,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         G.on('coin', () => { if (S?.def.spots.coin) flyCoin({ x: S.def.spots.coin.x, y: S.def.spots.coin.y - 16 }, 'carry', { dur: G.lessMotion ? 0.3 : 0.9, arc: G.lessMotion ? 0 : h(0.9), s0: 1.8, s1: 1.2 }); }),
         G.on('flash', ({ on }) => { if (on && S?.def.sky === 'peak') lightning(0.85); }),
         G.on('crystalRing', ({ id }) => { const cp = S?.crystalPlates?.find(q => q.id === id); if (cp) emit('star', cp.cx, cp.cy - 10, 5, { speed: 180, gravity: 60, life: 0.7, tint: 0xcfeaff }); }),
-        G.on('crystalLit', () => { if (S?.crystalPlates) for (const cp of S.crystalPlates) emit('star', cp.cx, cp.cy - 10, 4, { speed: 160, gravity: 30, life: 1 }); }),
+        G.on('crystalLit', crystalLit),
         G.on('bounce', (e) => { if (S?.mushroom) S.mushroom.t = 0; emit('star', e.x, e.y - 10, 6, { speed: 200, gravity: 200, life: 0.6, tint: 0xe9d5ff }); }),
         G.on('plateOpen', () => { if (S?.gate) { cam.shake = 8; emit('dust', S.gate.x, S.def.spots.gate.y, 16, { speed: 220, gravity: 300, spread: h(0.9), tint: 0xb2aed4 }); } }),
         G.on('glitterIn', () => { const b = S?.def.glitterBall; if (b) emit('bubble', b.stopX, h(1.6), 10, { speed: 140, gravity: -160, life: 1.2 }); }),

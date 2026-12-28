@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { serve, launch } from '../../scripts/skoldhast-shot.mjs';
 import { voiceScript } from '../../scripts/skoldhast-voice.mjs';
-import { POSTCARDS } from '../../skoldhast/adventures/adventure-3/content/sv.mjs';
+import { POSTCARDS, NOTEBOOK } from '../../skoldhast/adventures/adventure-3/content/sv.mjs';
+import { UI } from '../../skoldhast/src/content/sv.mjs';
 import { createRobot } from '../skoldhast-a3-robot.mjs';
 import { LIGHT_IDS } from '../../skoldhast/adventures/adventure-3/content/world.mjs';
 
@@ -92,8 +93,14 @@ try {
                 ui.closePanel();
                 ui.root.classList.toggle('less-motion', reduced);
                 ui.setBigText(reduced);
-                ui.journal(state);
+                ui.setMail(true);
+                window.reads = 0;
+                ui.journal({ ...state, readAnswer() { window.reads++; ui.setMail(false); } });
             }, { state: after, reduced });
+            const badge = page.locator('.a3-mail-badge');
+            const journal = page.locator('.a3 .sk-journal-btn');
+            assert.equal(await badge.evaluate(el => el.hidden), false);
+            assert.equal(await journal.getAttribute('aria-label'), NOTEBOOK.unread);
             const read = page.locator('.a3-read-answer');
             assert.ok(await read.evaluate(b => {
                 // The handmade border overhangs its button by 5px. Measure the actual words and the stamp.
@@ -103,11 +110,13 @@ try {
                 return label.right <= box.right && b.firstChild.getBoundingClientRect().left >= box.left;
             }), 'the whole postcard button fits');
             const bookTop = () => page.locator('.sk-j-book').evaluate(el => el.getBoundingClientRect().top);
-            await page.waitForTimeout(300);
+            // Measure after the opening animation. It can start late on a busy renderer.
+            await page.locator('.sk-sheet-journal').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+            assert.equal(await page.evaluate(() => window.reads), 0, 'opening the journal leaves the mail unread');
             const y = await bookTop();
             await read.click();
             const answer = page.locator('.a3-postcard.answer:focus');
-            await answer.waitFor({ timeout: 3500 });
+            await answer.waitFor({ timeout: 10000 });
             assert.equal(await answer.innerText(), POSTCARDS.answer);
             assert.ok(Math.abs((await bookTop()) - y) < 2, 'only the paper scrolls to the letter');
             const pos = await answer.evaluate(n => {
@@ -115,8 +124,21 @@ try {
                 return { top: a.top - b.top, bottom: b.bottom - a.bottom, height: a.height, available: b.height, extra: box.scrollWidth - box.clientWidth };
             });
             assert.ok(pos.extra <= 2 && pos.top >= -1 && (pos.bottom >= -1 || pos.height > pos.available), JSON.stringify(pos));
+            assert.equal(await badge.evaluate(el => el.hidden), true);
+            assert.equal(await journal.getAttribute('aria-label'), UI.journal);
+            assert.equal(await page.evaluate(() => window.reads), 1);
             await page.evaluate(() => window.space.closePanel());
         }
+        // A player can also turn to the measurements and scroll through Klo's letters.
+        await page.evaluate(state => {
+            window.reads = 0;
+            window.space.root.classList.add('less-motion');
+            window.space.journal({ ...state, readAnswer() { window.reads++; } });
+        }, after);
+        await page.locator('.a3 .sk-j-tab.t5').click();
+        await page.locator('.a3-postcard.answer').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => window.reads === 1, null, { timeout: 10000 });
+        await page.evaluate(() => window.space.closePanel());
         console.log(width, height, script.length, 'lines at both text sizes, unfinished sky, mail before and after delivery, both page turns');
     }
     assert.deepEqual(errors, []);

@@ -170,6 +170,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
         // a touch shows them, the keyboard or a gamepad puts them away.
         setDevice(window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys');
         input = createInput(el, ui, {
+            onInterrupt: presses.clear,
             canvas: app.canvas,
             settings: () => settings,
             mode: () => G?.player?.mode,

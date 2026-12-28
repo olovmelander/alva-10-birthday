@@ -78,7 +78,7 @@ export const FEEDBACK = {
     belt: 'Orions bälte', comet: 'Kometen närmar sig', shelter: 'Grusskur', clear: 'Uppehåll'
 };
 
-export const CONTEXT = { push: 'Knuffa', talk: 'Prata', travel: 'Res' };
+export const CONTEXT = { push: 'Knuffa', talk: 'Prata', replay: 'Visa igen', travel: 'Res' };
 
 // ---------------------------------------------------------------------------
 // The table: Alva and Mira make the night page (prologue, 11.1) and look at it again (epilogue, 11.13)
@@ -1092,7 +1092,7 @@ export const NOTEBOOK = {
     // the page Suddet rubbed out (from notes until ink, in the finale)
     rubbedNote: 'Suddet tog Klos anteckningar.',
     inkNote: 'Skrivet med bläck den här gången.',
-    postcards: 'Vykort hem', readAnswer: 'Läs Klos post',
+    postcards: 'Vykort hem', readAnswer: 'Läs Klos post', unread: 'Forskningsdagbok. Ny post till Klo!',
     // the secrets, found after the story (each line is written in when it is found)
     secrets: 'Hemligt',
     secretsLocked: 'Hemligt! Den här sidan fylls i när stjärnorna är hemma igen.',

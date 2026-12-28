@@ -227,6 +227,7 @@ export function createGame() {
     function savePuz() {
         const P = G.puz;
         return { box: P.box, ice: P.ice, ride: Math.round(P.ride), belt: [...P.belt], bridgeRubs: P.bridgeRubs,
+            ...(P.mailWait > 0 && !G.flags.has('card_answer') ? { mailWait: P.mailWait } : {}),
             ...(P.joinedStars ? { joinedStars: P.joinedStars } : {}) };
     }
 

@@ -386,6 +386,47 @@ await check('Mira\'s moon and Alva\'s stars are seen in the sky on phones (844×
     }
 });
 
+await check('crystal sparks follow the next plate, with a still cue for reduced motion', async () => {
+    const flags = [...SEEN, 'egg_e1', 'p2_bridge', 'p4_lit', 'lantern', 'storm_source', 'visited_kristall',
+        'b:kristall', 'b:caveLit', 'b:plates', 'cave_reached'];
+    const p = await page({ width: 390, height: 844 }, profile(flags, 'kristall'));
+    await p.click('.a2-title .sk-pbtn.primary');
+    await p.waitForFunction(() => {
+        const { ui, G, story, mode } = window.__skoldhast2.debug;
+        if (ui.dialogueOpen()) ui.advance();
+        return mode === 'play' && !story.running() && !G.busy && G.sceneTime > 0.6;
+    });
+    const trace = await dbg(p, async () => {
+        const api = window.__skoldhast2;
+        api.pause();
+        const { G, view, app } = api.debug;
+        const { snapshot, STEP } = await import('../src/sim.mjs');
+        const draw = () => view.render(STEP, snapshot(G.player, 0, G.terrain, G.time));
+        const get = name => app.stage.getChildByLabel(name, true);
+        const spark = () => get('crystal-spark-0');
+        const advance = (x, done) => {
+            for (let i = 0; i < 1200 && !done(); i++) {
+                G.step({ x });
+                if (i % 6 === 0) draw();
+            }
+            if (!done()) throw Error('missed a plate at ' + G.player.x);
+            draw();
+        };
+        G.goto('kristall', { x: 200, y: -84, facing: 1 });
+        G.lessMotion = false;
+        advance(1, () => G.has('k1_c'));
+        const start = spark().x;
+        advance(1, () => spark().x < start - 300);
+        const left = get('crystal-rays-k1_a').visible && spark().visible;
+        advance(1, () => !spark().visible);
+        G.lessMotion = true;
+        advance(-1, () => G.has('k1_a'));
+        return { left, middle: get('crystal-rays-k1_b').visible, still: !spark().visible };
+    });
+    assert.deepEqual(trace, { left: true, middle: true, still: true });
+    assert.deepEqual(p.errors, []);
+});
+
 // K1's bridge lies over the chasm, under the pit's dark layer (L.fore over L.terrain): once the plates
 // ring, that dark must sink below the deck, or the crystal bridge reads as a dark band.
 await check('the crystal bridge over the lit chasm is seen, not under the pit\'s dark (844×390)', async () => {

@@ -10,7 +10,7 @@ import * as route from './skoldhast-a3-route.mjs';
 import { createGame } from '../skoldhast/adventures/adventure-3/game.mjs';
 import { createStory, MEASURES } from '../skoldhast/adventures/adventure-3/story.mjs';
 import { SCENES, CHECKPOINTS, LIGHT_IDS, LIGHT_TOTAL, LIGHTS_ON } from '../skoldhast/adventures/adventure-3/content/world.mjs';
-import { FACT_ORDER, CLUE_ORDER } from '../skoldhast/adventures/adventure-3/content/sv.mjs';
+import { FACT_ORDER, CLUE_ORDER, STORY } from '../skoldhast/adventures/adventure-3/content/sv.mjs';
 
 if (!process.env.NO_TEST) {
 test('Äventyr 3: a robot plays the whole adventure over five pages, to the ten gold stars', { timeout: 900000 }, async (t) => {
@@ -43,6 +43,9 @@ test('Äventyr 3: a robot plays the whole adventure over five pages, to the ten 
                 'the climax is one unit for the save');
         }
     });
+    const heard = lines => R.log.find(l => l.kind === 'say' && l.lines[0] === lines[0]);
+    assert.equal(heard(STORY.sudd2).answered, false, 'let Suddet explain before the book gives away the answer');
+    assert.equal(heard(STORY.notes).answered, true, 'the answer follows the confession');
     assert.equal(G.lights(), LIGHT_TOTAL, 'ten lights after the tenth star');
     await route.home(R);
     for (const f of ['moon_whole', 'lights_home', 'gold', 'constellation', 'notes_ink', 'telescope', 'ended']) assert.ok(R.has(f), 'the finale: ' + f);

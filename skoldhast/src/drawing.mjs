@@ -59,6 +59,8 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         const promise = new Promise(r => { resolve = r; });
         const initial = points(opts.anchors || opts.getGeometry?.()?.anchors);
         const guided = initial.length > 0;
+        // A numbered, saved path has a fixed order. Once a star lights up it belongs to the player.
+        const keepStars = guided && opts.numbers && !!opts.onProgress && !opts.allowReverse;
         // Reserve the progress label's line height before measuring the toolbar.
         if (guided) trace = createTrace(initial, { stopAt: opts.stopAt, allowReverse: !!opts.allowReverse, initialProgress: opts.initialProgress });
         const choices = !guided && Array.isArray(opts.palette) ? opts.palette : [];
@@ -115,8 +117,13 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
         }
         function cancelGesture(message) {
             if (pointer === null) return;
-            clearTimeout(finishTimer); finishTimer = null;
-            trace?.cancel();
+            if (keepStars) {
+                trace.end();
+                message = opts.traceHint;
+            } else {
+                clearTimeout(finishTimer); finishTimer = null;
+                trace?.cancel();
+            }
             draft = gestureBefore.draft; ready = gestureBefore.ready;
             releasePointer(); gestureBefore = null;
             layer.classList.remove('drawing'); status(message); render();
@@ -294,18 +301,23 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             ready = false; gestureLength = 0;
             canvas.setPointerCapture?.(pointer); layer.classList.add('drawing');
             append(p);
-            if (trace?.begin(authored(p))) onPencil?.(0.15);
+            if (trace?.begin(authored(p))) {
+                onPencil?.(0.15);
+                if (keepStars) opts.onProgress(trace.progress);
+            }
             status(); render();
             if (trace?.complete) completeSoon();
         }, { signal });
         canvas.addEventListener('pointermove', (event) => {
             if (event.pointerId !== pointer) return;
             event.preventDefault();
+            const before = trace?.progress;
             const samples = event.getCoalescedEvents?.() || [];
             for (const e of [...samples, event]) {
                 const p = local(e); append(p);
                 if (trace?.move(authored(p))) onPencil?.(0.15);
             }
+            if (keepStars && trace.progress !== before) opts.onProgress(trace.progress);
             status(); render();
             if (trace?.complete) completeSoon();
         }, { signal });
@@ -314,7 +326,6 @@ export function createDrawing(root, { host = root, words, onPencil, onUiSound } 
             event.preventDefault();
             const p = local(event); append(p); trace?.move(authored(p)); trace?.end();
             releasePointer(); gestureBefore = null; layer.classList.remove('drawing');
-            // Only keep strokes the player has lifted. A cancelled gesture still rolls back.
             if (guided) opts.onProgress?.(trace.progress);
             else ready = gestureLength >= 12 && draft.length >= 2;
             status(!guided && !ready ? words.shortHint : null); render();

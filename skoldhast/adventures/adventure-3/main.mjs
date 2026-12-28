@@ -133,6 +133,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         view = createView(PIXI, app, { assets, G, heroFactory, lightTarget: () => ui?.lightTarget?.(app.canvas, app.screen) });
         setDevice(window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys');
         input = createInput(el, ui, {
+            onInterrupt: presses.clear,
             canvas: app.canvas,
             settings: () => settings,
             mode: () => G?.player?.mode,
@@ -296,6 +297,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
         G.puz = createPuzzleState();
         ui.root.classList.remove('a3-finale');
         ui.setSuddEyes(false);
+        ui.setMail(false);
         G.frozen = null;
         for (const k of Object.keys(G.actors)) delete G.actors[k];
         G.checkpoint = 'start'; G.camHint = null; G.camLook = null; G.busy = 0; G.carry = null; G.selfDrawing = false;
@@ -381,6 +383,14 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
                 if (data?.finale) ui.showControls(false);
                 return view.fx(name, data);
             case 'caption': await Promise.all([ui.caption(data.text, 2600), G.wait(1.0)]); return;
+            case 'beltBlink': {
+                if (!data?.lesson) return view.fx(name, data);
+                // Only the guided replay owns the controls. Keep the pause button available.
+                const { controls } = ui;
+                controls.classList.add('off');
+                try { return await view.fx(name, data); }
+                finally { controls.classList.remove('off'); }
+            }
             case 'finDraw':
                 await drawWith('fin', WORDS.drawFin, { color: '#c0392b', width: 6 });
                 audio?.stinger?.('reveal');
@@ -513,6 +523,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
             remind(free);
             ui.guide.update();
             // a light still flying to Nova's dome is counted when it lands there (view.mjs)
+            ui.setMail(G.has('card_answer') && !G.has('post_read'));
             ui.setLights(G.lights() - (view?.lightsArriving || 0), LIGHT_TOTAL, G.has('constellation'));
             ui.setCinema?.(G.flags.has('climax') && !G.flags.has('outline_gone'));
             if (view && view.lightsLanded > lightsLanded) { lightsLanded = view.lightsLanded; audio?.note?.(2 + (G.lights() % 6), { inst: 'shell', vel: 0.5 }); }
@@ -643,7 +654,13 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', s
     function openJournal() {
         if (mode !== 'play' || ui.panelOpen()) return;
         pause(); audio?.sfx('page');
-        ui.journal({ ...story.notebook(), hint: () => story.hint(), notes: () => story.notes(), place: placeName() });
+        ui.journal({ ...story.notebook(), hint: () => story.hint(), notes: () => story.notes(), place: placeName(),
+            readAnswer: G.has('card_answer') && !G.has('post_read') ? () => {
+                G.flag('post_read');
+                ui.setMail(false);
+                saveNow();
+            } : null
+        });
     }
     let progressAt = 0, reminded = new Set();
     function remind(free) {

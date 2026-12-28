@@ -26,12 +26,22 @@ test('Orions bälte: talking to Nova there blinks the order again, as the hint s
     const R = await at('stjarn', 'beltRock', [...STJARN, 'wagon_drawn', 'b:wagonDone']);
     assert.ok(R.G.areas.has('belt'));
     const n0 = R.log.length;
-    R.G.emit('talk', { who: 'nova' });
+    await R.step();
+    assert.equal(R.G.context?.label, 'Visa igen');
+    await R.act();
     await R.settle();
     const after = sinceLog(R, n0);
     assert.ok(after.some(l => l.kind === 'fx' && l.name === 'beltBlink'), 'her lamps blink the order');
     assert.ok(after.some(l => l.kind === 'say' && l.lines[0] === STORY.belt[2]), 'and she says to watch them');
     assert.match(HINTS.s2[1], /Prata med/);
+    await R.step();
+    assert.equal(R.G.context?.id, 'talk-klo');
+    R.G.emit('beltWrong', { id: 'b3' });
+    await R.step();
+    assert.equal(R.G.context?.label, 'Visa igen', 'a misstep gives Nova the next turn');
+    R.G.flag('belt_lit');
+    await R.step();
+    assert.equal(R.G.context?.label, 'Prata');
 });
 
 test('Karlavagnen is drawn before anyone floats on to Orions bälte', { timeout: 120000 }, async () => {
@@ -228,4 +238,19 @@ test('Tukankrabban’s reply waits for a quiet moment in free play and survives 
     await Q.hold(55);
     assert.equal(Q.story.notebook().answerCard, true);
     assert.equal(messages(Q).length, 0);
+});
+
+test('the wait for post adds up across short visits and stops when the letter arrives', async () => {
+    const R = await at('mane', 'home', [...AFTER_MOON, 'moon_whole', 'lights_home', 'gold', 'constellation', 'ended', 'b:finale']);
+    await R.hold(30);
+    const save = R.G.serialize();
+    assert.ok(save.puz.mailWait > 29 && save.puz.mailWait < 32);
+    const Q = createRobot();
+    Q.G.restore(save); Q.story.start();
+    await Q.hold(15);
+    assert.ok(!Q.has('card_answer'));
+    await Q.hold(6);
+    assert.ok(Q.has('card_answer'));
+    assert.equal(Q.G.serialize().puz.mailWait, undefined);
+    assert.equal(Q.log.filter(l => l.text === WORDS.postArrived).length, 1);
 });
