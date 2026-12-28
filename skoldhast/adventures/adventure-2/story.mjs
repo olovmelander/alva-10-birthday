@@ -346,7 +346,8 @@ export function createStory(G, io) {
         if (next) return { puzzle: next.id, level: 0, text: NEXT_EGG(next.id === 'coin' && F.has('b:magpie') ? WHERE.coinDeep : WHERE[next.id]) };
         return ladder('more');
     }
-    let chatter = 0;
+    // Prata alternates nearby friends. A shared counter would skip every other one of Tukankrabban's lines.
+    const chatter = { klo: 0, tukan: 0 };
     // Häst eller sköldpadda?: as a measurement goes into his notebook Klo says a word about it, in a bubble while play
     // goes on: the first hästsak, the first sköldpaddssak, the leap over the ravine, and the first time it stands even
     function measureSaid({ flag }) {
@@ -382,8 +383,8 @@ export function createStory(G, io) {
                 : F.has('p5_washed') ? STORY.beetleAfter : STORY.beetleTalk;
             return beat('dyvelTalk', () => say(lines), { once: false });
         }
-        const h = hint(who);
-        const text = h.text || CHATTER[who][chatter++ % CHATTER[who].length];
+        const h = hint();
+        const text = h.text || CHATTER[who][chatter[who]++ % CHATTER[who].length];
         beat('talk', () => say([[who, text]]), { once: false });
     }
 
@@ -419,7 +420,8 @@ export function createStory(G, io) {
                 { said: F.has('b:medvind') || F.has('gap_crossed'), confirmed: F.has('gap_crossed') }
             ],
             answered: F.has('cloud_met'), moon: F.has('moon'),
-            clues: CLUE_ORDER.filter(id => F.has('clue_' + id)).map(id => ({ id, text: CLUES[id] })),
+            // Older saves logged the last entry at moonrise, before Alva drew the stars and the eggs hatched.
+            clues: CLUE_ORDER.filter(id => id === 'moon' ? F.has('hatched') : F.has('clue_' + id)).map(id => ({ id, text: CLUES[id] })),
             places: places(),
             measures: MEASURES.filter(m => F.has(m.flag)).map(m => ({ id: m.id, kind: m.kind })),
             secrets: SECRETS.map(s => ({ id: s.id, page: s.page, found: F.has(s.flag) }))
@@ -699,7 +701,6 @@ export function createStory(G, io) {
             await say(STORY.finale2);
             await fx('moonDraw', {});
             G.flag('moon'); G.storm = stormLevel(F);
-            clue('moon');
             G.actors.moln.pose = 'happy';
             io.save?.();
             await fx('moonrise', {});
@@ -717,6 +718,7 @@ export function createStory(G, io) {
             await fx('hatch', {});
             await moonTold;
             G.flag('hatched');
+            clue('moon');
             io.save?.();
         }
         if (!F.has('watch_given')) {

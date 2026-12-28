@@ -331,8 +331,10 @@ export function createStory(G, io) {
     function freeLight() {
         return (G.sceneDef.lights || []).find(l => !F.has(lightFlag(l.id)) && lightState(G, l).state === 'loose' && (l.how !== 'touch' || l.id === 'l1' && G.areas.has('deep'))) || null;
     }
+    // The box is empty before the second speech bubble. Even a journal opened with J must let her introduce herself.
+    const introducingNova = () => F.has('box_landed') && !done('breakfast');
     function nextHint() {
-        if (F.has('ended')) return { puzzle: null, text: null };
+        if (F.has('ended') || introducingNova() || current?.id === 'finale') return { puzzle: null, text: null };
         if (!F.has('breakfast')) return ladder('m1');
         const fl = freeLight();
         const pz = activePuzzle();
@@ -407,7 +409,7 @@ export function createStory(G, io) {
 
     function objective() {
         const n = lightsFound(G);
-        if (!F.has('b:arrive')) return null;
+        if (!F.has('b:arrive') || introducingNova() || current?.id === 'finale') return null;
         // on Kometens svans there is no rocket: the way home is the jump Nova catches
         if (F.has('ended')) return { id: 'free', text: GOALS.free, why: G.sceneId === 'vinter' ? GOALS.freeVinter : GOALS.freeWhy };
         if (!F.has('breakfast')) return { id: 'breakfast', text: GOALS.breakfast, why: GOALS.breakfastWhy };
@@ -457,11 +459,11 @@ export function createStory(G, io) {
         return {
             objective: objective(), lights: lightsFound(G), total: LIGHT_TOTAL, ended: F.has('ended'),
             kupa: LIGHT_IDS.map(id => F.has(lightFlag(id)) && !home),
-            constellation: F.has('constellation'),
+            lightsHome: home, gold: F.has('gold'), joinedStars: G.puz.joinedStars ?? 0, constellation: F.has('constellation'),
             hypotheses: hyp(), answered: F.has('clue_sudd'),
             clues: CLUE_ORDER.filter(id => F.has('clue_' + id)).map(id => ({ id, text: CLUES[id] })),
             facts: FACT_ORDER.filter(id => F.has(FACT_AT[id])).map(id => ({ id, text: FACTS[id] })),
-            places: places(), ringo: F.has('b:ringo'), milky: F.has('ride_done'), team: { sudd: F.has('ended'), nova: F.has('breakfast') },
+            places: places(), ringo: F.has('b:ringo'), milky: F.has('ride_done'), team: { sudd: F.has('ended'), nova: done('breakfast') },
             // rubbed: written before Suddet took the notes (a save from before rub_ flags: all of them)
             measures: MEASURES.filter(m => F.has(m.flag)).map(m => ({ id: m.id, kind: m.kind,
                 rubbed: MEASURES.some(x => F.has('rub_' + x.id)) ? F.has('rub_' + m.id) : true })),
@@ -867,7 +869,11 @@ export function createStory(G, io) {
         stillT = still ? stillT + dt : 0;
         // Tukankrabban's answer, a little while into free play
         if (answerAt === null) answerAt = G.time + 50;
-        if (G.time > answerAt && !F.has('card_answer')) { G.flag('card_answer'); G.emit('clue', { id: 'answer' }); }
+        if (G.time >= answerAt && !F.has('card_answer') && !G.busy && !current && !queue.length && !ui().dialogueOpen?.()) {
+            G.flag('card_answer'); // Like Klo's other postcards, this pulses the book and plays the pencil once.
+            ui().toast?.(WORDS.postArrived, 5000);
+            io.save?.();
+        }
         if (G.sceneId === 'mane' && G.areas.has('view') && stillT > 2.5 && !F.has('s:earthrise')) { G.flag('s:earthrise'); fx('earthrise', {}); }
         const s = G.actors.sudd;
         if (G.sceneId === 'mane' && s?.visible && Math.abs(p.x - s.x) < 1.6 * HL && stillT > 2.5 && !F.has('s:suddStar')) { G.flag('s:suddStar'); fx('suddStar', {}); }

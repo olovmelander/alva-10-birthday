@@ -290,7 +290,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
             dlgName.textContent = who === 'note' || who === 'caption' ? '' : speakerName(who, text);
             const face = portrait(who);
             if (face) dlgName.prepend(face);
-            dlgText.textContent = text;
+            dlgText.textContent = handlers.printLine?.(text) ?? text;
             onSpeaker?.(who);
             const voiced = !!voice?.play(who, text, 'say');
             handlers.onSay?.(who, text, voiced);
@@ -717,7 +717,7 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
                 f.after?.();
                 f.leaf.remove();
             };
-            function turn(dir) {
+            function turn(dir, onShown) {
                 const leaf = el('div', `sk-j-flip sk-j-leaf ${spread && dir < 0 ? 'l' : 'r'} ${dir > 0 ? 'fwd' : 'back'}`);
                 leaf.setAttribute('aria-hidden', 'true');
                 const front = el('div', 'sk-j-face front'), back = el('div', 'sk-j-face back');
@@ -759,19 +759,21 @@ export function createUI(host, { assetBase, handlers, voice = null, actionIcons 
                 const dark = spread ? [{ opacity: 0 }, { opacity: 0.32, offset: 0.5 }, { opacity: 0 }]
                     : dir > 0 ? [{ opacity: 0 }, { opacity: 0.5 }] : [{ opacity: 0.5 }, { opacity: 0 }];
                 const anims = [leaf.animate(frames, opts), ...shades.map((s) => s.animate(dark, opts))];
-                flip = { leaf, anims, after };
+                // A link into a long page can focus its destination once the leaf is out of the way.
+                const target = page;
+                flip = { leaf, anims, after: () => { after?.(); if (page === target) onShown?.(); } };
                 anims[0].onfinish = () => settle();
             }
-            function go(target) {
+            function go(target, onShown) {
                 target = Math.max(0, Math.min(N - 1, target));
                 const was = shown();
                 page = target;
                 const now = shown();
-                if (now[0] === was[0] && now[now.length - 1] === was[was.length - 1]) { marks(); return; }
+                if (now[0] === was[0] && now[now.length - 1] === was[was.length - 1]) { marks(); onShown?.(); return; }
                 handlers.onMenuSound?.('page');
                 settle();
-                if (lessMotion()) { layout(); return; }
-                turn(now[0] > was[0] ? 1 : -1);
+                if (lessMotion()) { layout(); onShown?.(); return; }
+                turn(now[0] > was[0] ? 1 : -1, onShown);
                 marks();
             }
             function step(d) {

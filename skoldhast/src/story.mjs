@@ -134,7 +134,7 @@ export function createStory(G, io) {
         clue(key, { quiet = false } = {}) {
             if (F.has('clue_' + key)) return;
             G.flag('clue_' + key);
-            io.ui.toast(quiet ? JOURNAL.clueSaved : JOURNAL.clues + ': ' + short(JOURNAL.clueText[key]));
+            io.ui.toast(quiet ? JOURNAL.clueSaved : JOURNAL.clues + ': ' + (JOURNAL.clueToast[key] ?? JOURNAL.clueText[key]));
         },
         experiment(id, sign, { quiet = false } = {}) {
             if (F.has('exp_' + id + '_logged')) return;
@@ -143,7 +143,7 @@ export function createStory(G, io) {
             if (quiet) return;
             G.actors.klo.holding = sign === 'hast' ? 'sign-hast' : 'sign-skoldpadda';
             G.later(2.5, () => { G.actors.klo.holding = null; });
-            io.ui.toast(JOURNAL.measurements + ': ' + short(JOURNAL.experiments[id]));
+            io.ui.toast(JOURNAL.measurements + ': ' + JOURNAL.experiments[id]);
             io.audio?.sfx('write');
         },
         checkpoint(name) { G.setCheckpoint(name); io.save(); },
@@ -166,7 +166,6 @@ export function createStory(G, io) {
         },
         report: (n) => io.ui.report(n)
     };
-    function short(t) { return t && t.length > 70 ? t.slice(0, 67) + '…' : t; }
 
     function beat(id, def) { beats.push({ id, ...def }); }
     const done = (id) => F.has('b:' + id);

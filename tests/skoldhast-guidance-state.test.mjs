@@ -4,7 +4,7 @@ import { createGame } from '../skoldhast/src/game.mjs';
 import { HL } from '../skoldhast/src/sim.mjs';
 import { p8Progress } from '../skoldhast/src/puzzles.mjs';
 import { describeGuidance, controlTip } from '../skoldhast/src/guidance-state.mjs';
-import { GUIDANCE as W } from '../skoldhast/src/content/sv.mjs';
+import { GUIDANCE as W, JOURNAL } from '../skoldhast/src/content/sv.mjs';
 
 function stage(scene, x, y, flags = []) {
     const G = createGame();
@@ -232,4 +232,25 @@ test('scattered fish wait at their actual location and give a full second chance
     assert.equal(cue(G, 'p5').progress.total, 0.8);
     for (let n = 0; n < 70; n++) G.step({});
     assert.equal(fish.state, 'follow');
+});
+
+test('the first gallop has one instruction for the chosen control, even in the notebook', () => {
+    const G = stage('land', 102, -.3);
+    G.actors.klo = G.sceneDef.spots.kloBeach;
+    for (const [options, control] of [[{ touch: true, followFinger: true }, W.controls.followGallop],
+        [{ touch: true }, W.controls.gallop.touch], [{}, W.controls.gallop.keys], [{ device: 'pad' }, W.controls.gallop.pad]]) {
+        const { hint } = cue(G, 'explore', options);
+        assert.equal(hint.sketch, 'Ta sats och galoppera förbi Klo. ' + control);
+    }
+});
+
+test('passing discoveries finish a sentence and leave the whole note in the book', () => {
+    const quiet = ['note2', 'torn_map', 'kv_map'];
+    for (const [key, full] of Object.entries(JOURNAL.clueText)) {
+        if (quiet.includes(key)) continue;
+        const text = JOURNAL.clueToast[key] ?? full;
+        assert.ok(text.length <= 70 && /[.!?]$/.test(text), key);
+    }
+    for (const text of Object.values(JOURNAL.experiments)) assert.ok(text.length <= 70, text);
+    assert.ok(JOURNAL.clueText.note1.includes('/Kartväktaren”'));
 });

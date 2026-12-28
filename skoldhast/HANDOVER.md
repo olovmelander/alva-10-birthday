@@ -1,3 +1,16 @@
+## Swedish story and puzzle review
+
+[Chapter notes and first-play questions in Swedish](../docs/skoldhast/dialogue-audit.md) · [Portrait](../docs/skoldhast/shots/story/390x844.webp) · [Landscape](../docs/skoldhast/shots/story/844x390.webp) · [Desktop](../docs/skoldhast/shots/story/1440x900.webp)
+
+- The dialogue, direction, voices and Alva’s printed sentences are unchanged. The full list of 1,512 recording entries matched the list from `564d65d` exactly. Every local voice file decoded. There was no listening session for individual takes.
+- At the shore the gallop hint uses the chosen controls. Discoveries have complete short messages and keep their details in the book. Each map fragment tells only its part. In the forest, alternating Prata reaches both friends’ full lists, the last entry waits until the eggs hatch even with an older save, and the moon as a night light returns in the last adventure.
+- The notebook waits for Nova’s introduction and follows the lights from the dome to the unfinished drawing. A stamp opens Tukankrabban’s original reply after it arrives in free play. The game saves its arrival. Only the paper scrolls. A narrow portrait screen leaves space for the name tab below the counters, and the typesetter can break Nova’s long number at its natural boundaries.
+- All 558 tests passed. `node tests/browser/skoldhast-story.mjs` fits every recorded text to the paper card at five screen sizes in both text sizes. It checks the sky, delivery, page turns and focus. The dialogue, notebook, HUD, guided opening and release browser checks passed as well.
+- Next, watch a first play on a physical phone. Look for an independent second attempt at Orion, whether the player recognizes Suddet’s motive and whether they find the reply. Automated checks cannot judge those reactions. The reply still requires spending roughly 50 seconds in free play after the ending.
+- Frågor till Pappa. No decision needed. This is a local review build.
+
+---
+
 ## Returning to the last star
 
 [Release checks and playtest plan](../docs/skoldhast/release-check.md) · [Phone portrait](../docs/skoldhast/shots/release/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/release/844x390.webp) · [Desktop](../docs/skoldhast/shots/release/1440x900.webp)

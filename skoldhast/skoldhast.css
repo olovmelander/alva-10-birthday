@@ -257,6 +257,12 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 @keyframes sk-edge-call { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 .sk-ui.less-motion .sk-speaking-edge.on .sk-edge-face { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sk-speaking-edge.on .sk-edge-face { animation: none; } }
+/* In portrait even a short name can cover the egg or star counter. Leave a row for the tab. */
+@media (max-width: 560px) and (orientation: portrait) {
+    .sk-ui:is(.a2, .a3):not(.table-mode):not(.a3-finale) .sk-hud:not(.off) ~ .sk-dialogue {
+        top: calc(max(14px, env(safe-area-inset-top)) + 86px);
+    }
+}
 /* on a phone the tab starts right of the journal button, which it would otherwise touch */
 @media (max-width: 560px) { .sk-dlg-name { left: 52px; }
     /* the name tab lands on the dimmed "Ropa på Klo" button: it is not usable while someone speaks anyway */
@@ -266,7 +272,7 @@ html.skoldhast-lock, html.skoldhast-lock body { overflow: hidden !important; ove
 .sk-dialogue.who-alva .sk-dlg-name, .sk-dialogue.who-mira .sk-dlg-name { --tab: var(--sk-leaf); --tab-ink: var(--sk-green-dark); }
 .sk-dialogue.who-horse .sk-dlg-name { --tab: #f2a24a; --tab-ink: var(--sk-rust); }
 .sk-dialogue.who-signe .sk-dlg-name { --tab: #b9d38c; --tab-ink: var(--sk-green-dark); }
-.sk-dlg-text { font-size: calc(22px * var(--fz)); line-height: 1.28; }
+.sk-dlg-text { font-size: calc(22px * var(--fz)); line-height: 1.28; overflow-wrap: anywhere; }
 .sk-dialogue.who-note { transform: translate(-50%, 0) rotate(-1deg);
     background: repeating-linear-gradient(transparent 0 27px, var(--sk-rule) 27px 28px) 0 13px / 100% calc(100% - 20px) no-repeat, var(--sk-paper) #fbf8f1; background-size: auto, 256px; }
 .sk-dialogue.who-note .sk-dlg-text { font-size: calc(23px * var(--fz)); letter-spacing: 0.02em; color: var(--sk-navy); }

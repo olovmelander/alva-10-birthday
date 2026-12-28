@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRobot, HL } from './skoldhast-a3-robot.mjs';
-import { STORY, HINTS, OWN_HINTS, POINT } from '../skoldhast/adventures/adventure-3/content/sv.mjs';
+import { STORY, HINTS, OWN_HINTS, POINT, WORDS } from '../skoldhast/adventures/adventure-3/content/sv.mjs';
 import { SCENES, CHECKPOINTS } from '../skoldhast/adventures/adventure-3/content/world.mjs';
 
 async function at(scene, spot, flags = []) {
@@ -207,4 +207,25 @@ test('a save from the last stride into the fog can still light Klo’s lantern a
     await R.until(() => R.has('fog1_lit'), {}, 6, 'hide and light the first line');
     assert.ok(!R.has('fogd1'), 'the player still has to draw it');
     assert.ok(R.G.serialize().flags.includes('dent4'));
+});
+
+test('Tukankrabban’s reply waits for a quiet moment in free play and survives closing the book', async () => {
+    const R = await at('mane', 'home', [...AFTER_MOON, 'moon_whole', 'lights_home', 'gold', 'constellation', 'ended', 'b:finale']);
+    const messages = r => r.log.filter(l => l.kind === 'toast' && l.text === WORDS.postArrived);
+    await R.hold(45);
+    assert.equal(R.story.notebook().answerCard, false);
+    R.G.busy++;
+    await R.hold(6);
+    assert.equal(messages(R).length, 0);
+    R.G.busy--;
+    await R.hold(1);
+    assert.equal(messages(R).length, 1);
+    assert.equal(R.story.notebook().postcards.at(-1), 'answer');
+    const save = R.saves.at(-1).data;
+    assert.ok(save.flags.includes('card_answer'));
+    const Q = createRobot();
+    Q.G.restore(save); Q.story.start();
+    await Q.hold(55);
+    assert.equal(Q.story.notebook().answerCard, true);
+    assert.equal(messages(Q).length, 0);
 });

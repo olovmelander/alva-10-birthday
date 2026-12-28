@@ -27,6 +27,9 @@ export const NAMES = {
     pip: 'Pip', alva: 'Alva', mira: 'Mira', tukan: 'Tukankrabban', moln: 'Molnet', note: ''
 };
 
+// Allow the typesetter to split Nova's lunar diameter at whole numbers. Keep the unbroken word for the recording.
+export const printLine = text => text.replace('Tretusenfyrahundrasjuttiofyra', 'Tretusen\u00adfyrahundra\u00adsjuttiofyra');
+
 export const WORDS = {
     title: 'Sköldhästen', subtitle: 'och de försvunna stjärnorna',
     adventure: 'De försvunna stjärnorna',
@@ -39,6 +42,7 @@ export const WORDS = {
     lightCount: (n, total) => `${n} av ${total}`,
     lightAria: (n, total) => `${n} av ${total} stjärnljus hittade`,
     lightToast: (n, total) => `Stjärnljus ${n} av ${total}!`,
+    postArrived: 'Post till Klo! Titta i dagboken.',
     // the ending card (section 11.13)
     endingTitle: 'Tio stjärnor – och en hel vintergata!',
     endingBody: 'Du hittade Alvas tio stjärnor och gav Suddet ett nytt jobb. Nu galopperar Sköldhästen över himlen varje natt.',
@@ -823,7 +827,7 @@ export const GOALS = {
     rocket: 'Gå tillbaka till raketen',
     rocketWhy: 'Stjärnljusen har drivit längre bort än månen.',
     // after Utsikten with a Moon light still where it lay (Spiran can be climbed before the ledge)
-    rocketWhyLeft: 'Ett stjärnljus finns kvar här på månen. Hämta det på vägen tillbaka.',
+    rocketWhyLeft: 'Det finns stjärnljus kvar på månen. Håll utkik på vägen tillbaka!',
     lights: (n, total) => `Hitta Alvas stjärnor (${n} av ${total})`,
     lightsWhy: 'Någon tar dem. Vem – och varför?',
     // once Suddet is known: the question is answered, and what is left is getting the stars home
@@ -841,7 +845,7 @@ export const GOALS = {
     jump: 'Hoppa till månen',
     jumpWhy: 'Kometen hinner inte bromsa. Nova fångar ett skal som ligger stilla.',
     rim: 'Rita månens kant hel',
-    rimWhy: 'Utan måne är det mörkt i skogen – och Molnet är rädd för mörkret.',
+    rimWhy: 'Miras måne är Molnets nattlampa. Nu är det mörkt i skogen igen.',
     crater: 'Gå till Novas krater',
     craterWhy: 'Stjärnorna ska tillbaka till sina platser, rakt ovanför hennes säng.',
     free: 'Utforska rymden',
@@ -975,7 +979,7 @@ export const FACTS = {
     belt: 'Orions bälte är tre stjärnor på rad.',
     twinkle: 'Stjärnor blinkar inte i rymden. Det är jordens luft som får dem att blinka.',
     rings: 'Saturnus ringar är gjorda av is och sten.',
-    tail: 'En komets svans pekar alltid bort från solen.',
+    tail: 'En komets gassvans pekar bort från solen.',
     sun: 'Solen är en stjärna.',
     milky: 'Vintergatan är vår galax. I den finns flera hundra miljarder stjärnor.'
 };
@@ -1027,6 +1031,7 @@ export const NOTEBOOK = {
     mission: 'Vårt uppdrag', why: 'Därför', next: 'Nästa steg',
     kupa: 'Novas kupa', kupaBefore: 'Stjärnljus',
     kupaAria: (n, total) => `${n} av ${total} stjärnljus under Novas kupa`,
+    sky: 'På himlen', lightsHome: 'Alla tio stjärnorna är tillbaka på himlen.',
     constellationNote: 'Nu lyser de som en stjärnbild: Sköldhästen.',
     here: place => `Här är vi: ${place}`,
     hint: 'Visa en ledtråd', hintMore: 'En ledtråd till',
@@ -1087,7 +1092,7 @@ export const NOTEBOOK = {
     // the page Suddet rubbed out (from notes until ink, in the finale)
     rubbedNote: 'Suddet tog Klos anteckningar.',
     inkNote: 'Skrivet med bläck den här gången.',
-    postcards: 'Vykort hem',
+    postcards: 'Vykort hem', readAnswer: 'Läs Klos post',
     // the secrets, found after the story (each line is written in when it is found)
     secrets: 'Hemligt',
     secretsLocked: 'Hemligt! Den här sidan fylls i när stjärnorna är hemma igen.',

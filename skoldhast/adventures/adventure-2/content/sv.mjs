@@ -29,7 +29,7 @@ export const WORDS = {
     goalLabel: 'Mål',
     stuckDone: 'Du är tillbaka på en trygg plats.',
     endingTitle: 'Tio små tukankrabbor!',
-    endingBody: 'Du hittade alla tio äggen och hjälpte molnet som var rädd för mörkret. Mira ritade månen och Alva stjärnorna.',
+    endingBody: 'Du hittade alla tio äggen. Mira ritade månen och Alva ritade stjärnorna. Nu har Molnet världens största nattlampa!',
     endingExplore: 'Utforska den månljusa skogen',
     drawCloud: 'Rita ett litet moln med Miras penna!',
     drawMoon: 'Rita månen med Miras penna! Följ prickarna.',
@@ -655,7 +655,7 @@ export const CLUES = {
     cloudCries: 'Skatan har hört ett moln gråta högt uppe i stormen.',
     source: 'Stormen kommer från Åsktoppen, berget bakom forsen.',
     lantern: 'Ett månskensfrö lyser som en lykta i mörkret.',
-    afraid: 'Molnet är rädd för mörkret. Därför blixtrar det – och därför stormar det.',
+    afraid: 'Mörkret skrämmer Molnet. Varje blixt ger en liten stund av ljus.',
     moon: 'Mira ritade månen och Alva stjärnorna. Stormen tystnade och äggen kläcktes.'
 };
 export const CLUE_ORDER = ['moonRule', 'noMoon', 'lightning', 'darkStorm', 'cloudCries', 'source', 'lantern', 'afraid', 'moon'];
@@ -683,8 +683,8 @@ export const NOTEBOOK = {
     here: place => `Här är vi: ${place}`,
     // the question, and Tukankrabban's hypotheses as the story numbers them
     question: 'Frågan', questionText: 'Vem är det som stormar – och varför?',
-    answer: 'Svaret', answerText: 'Det är Molnet som stormar. Det är rädd för mörkret och blixtrar för att kunna se.',
-    answerMoon: 'Nu har Mira ritat månen. Molnet är inte rädd längre – det blixtrar bara av glädje.',
+    answer: 'Svaret', answerText: 'Det är Molnet som stormar! När det blir mörkt blixtrar Molnet för att kunna se.',
+    answerMoon: 'Nu lyser Miras måne. När Molnet blixtrar är det av ren glädje!',
     hypotheses: 'Tukankrabbans hypoteser',
     hyp: [
         ['Hypotes nummer ett', 'Stormen kommer någonstans ifrån.'],

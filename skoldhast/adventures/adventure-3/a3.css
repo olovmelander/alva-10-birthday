@@ -177,6 +177,9 @@
 .a3-locked { margin: 12px 4px 0 !important; padding: 14px 18px; border: 2px dashed rgba(59, 53, 48, .45); border-radius: 8px;
     font-size: calc(21px * var(--fz)); transform: rotate(-1deg); background: rgba(255, 250, 235, .6); }
 .a3-book .a3-to-secrets { margin-top: 6px; }
+.a3-book .a3-read-answer { max-width: 100%; margin-top: 6px; padding: 5px 12px; }
+.a3-read-answer .a3-stamp-art { width: 30px; transform: rotate(-6deg); }
+.a3-postcard.answer:focus-visible { outline: 2px solid #914622; outline-offset: 3px; }
 
 /* --- the rocket's travel card ("Res") ---------------------------------------------------------- */
 .sk-sheet-travel { width: min(520px, 100%); }
