@@ -27,12 +27,15 @@ Progress is local to this browser and origin. A private tab, cleared storage or 
 
 ## Repeating the checks
 
-Run `npm test` from the repository root. The following Chromium checks use Playwright and serve their own local copies. Run them one at a time on software WebGL.
+Run `npm test` from the repository root. The [full adventure audit](full-audit.md) lists the routes and recovery cases. The first command below replays each saved position with its original bookmark, an obsolete name and a missing bookmark. The browser checks use Playwright and serve their own local copies. Run them one at a time on software WebGL.
 
 ```sh
+node tests/skoldhast-resume-audit.mjs
 node tests/browser/skoldhast-launch.mjs
 node tests/browser/skoldhast-release.mjs --out /tmp/skoldhast-release
 node tests/browser/skoldhast-save.mjs
+node tests/browser/skoldhast-researchers.mjs --out /tmp/skoldhast-menus
+node tests/browser/skoldhast-thought.mjs --out /tmp/skoldhast-thought
 node tests/browser/skoldhast-adventures.mjs --out /tmp/skoldhast-adventures
 node tests/browser/skoldhast-hud.mjs
 node tests/browser/skoldhast-portrait.mjs
