@@ -1,3 +1,18 @@
+## Pencil, light and the path under the hooves
+
+Compare the earlier frame on the left with the new one on the right. The rows show the fold in the shallows, Blixtbron during a flash and the ice on Ringo. The views are staged in the game with the controls hidden. The rain and idle poses can differ slightly.
+
+[Phone portrait](../docs/skoldhast/shots/visuals/390x844.webp) · [Phone landscape](../docs/skoldhast/shots/visuals/844x390.webp) · [Desktop](../docs/skoldhast/shots/visuals/1440x900.webp)
+
+- **Done.** Eelgrass and slanted light sit behind the playable kelp. The illustrated fold casts a shadow as it rises. At Åsktoppen a gold bolt on either bank means a gallop can start. The path stays visible once the horse commits, then becomes a solid deck. On Ringo the ice has coloured facets and pockets of air. The top still follows the ground. Mira’s colours curve around the planet under a pencil rim.
+- **Decisions.** Keep the drawings, spoken lines, story, controls, weather timing, collision and saves intact. Use the existing flash and crossing states for the bridge. Only the hero and four companion sheets opt into atlas mipmaps. Rebuild them with `node scripts/build-skoldhast-assets.mjs --only hero,npcs`. The loader reads the atlas flag and the packer leaves 12 transparent pixels on every side of each frame.
+- **Checks.** All 546 tests passed, including the full playthroughs and new checks on the packed art. Run `node tests/browser/skoldhast-a2.mjs --only "lightning bridge"` for entry from both banks and the flash ending mid-gallop. Run `node tests/browser/skoldhast-puzzles.mjs` for the portrait lamp demonstration and the touch and keyboard ice push.
+- **Tradeoff.** The first playable download is 2.396 MB. With all five sheets resident, uncompressed RGBA including the mip levels takes an estimated 12.2 MiB versus 6.4 MiB previously. The thinnest marks soften. In one 844 × 390 swim pose, a half-pixel translation reduced the total absolute RGB difference from the midpoint of the two integer positions by 68%. This is a sampling check on a frozen pose. It does not measure frame rate.
+- **Next.** Try a slow walk and a gallop on an older phone. Check the mane, the moving kelp and the edges of the shell for flicker or stray marks. At the final constellation, check the last star at arm’s length before adding more light to the sky.
+- **Frågor till Pappa.** No decision needed. At the next playtest, watch whether the first bolt gives enough warning to back up for a run without a spoken reminder.
+
+---
+
 ## Following the puzzles from Spegelpölen to Nova
 
 [Gameplay review, puzzle routes and screenshots](../docs/skoldhast/gameplay-audit.md). Includes solutions and both endings.

@@ -968,7 +968,56 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         S.surfaces.set(s.id, c);
     }
 
+    // The top of Blixtbron sags in the middle. Follow the actual span, so
+    // the lit marks still line up with the hooves as they ink the crossing.
+    function drawLightningSpan(d) {
+        const c = new PIXI.Container(), beam = new PIXI.Graphics();
+        const marks = new PIXI.Graphics(), solid = new PIXI.Graphics();
+        c.label = 'lightning-span'; marks.label = 'live-dashes'; solid.label = 'fixed-deck';
+        c.visible = false;
+        L.objects.addChild(c);
+        const first = d.pts[0][0], last = d.pts.at(-1)[0], n = 20;
+        const xAt = i => lerp(first, last, i / n), yAt = x => heightOn(d.pts, x);
+        for (let i = 0; i < n; i++) {
+            const x = xAt(i), end = xAt(i + 0.62), y = yAt(x);
+            // Shafts fall from the line into the storm. Keep the gaps
+            // between the bright strokes until the gallop has succeeded.
+            const len = 56 + hash(x, 42) * 146;
+            const fall = [[x, y + 8], [end, yAt(end) + 8], [x - 6, y + len]];
+            poly(beam, fall).fill(pen.hatch(0xffcd6c, 0.28));
+            beam.moveTo(x, y + 12).lineTo(x - 9, y + len * 0.71).stroke(pen.line(0xffde81, 3.5, 0.34));
+            if (i % 3 === 1) beam.circle(x - 14, y + len * 0.88, 5).fill(pen.fill(0xffeb9f, 0.85));
+            for (const [width, col] of [[17, 0xf6a849], [9, 0xfffcd3]]) {
+                marks.moveTo(x, y).lineTo(end, yAt(end)).stroke(pen.line(col, width));
+            }
+            marks.moveTo(x, y - 84).lineTo(end, yAt(end) - 84).stroke(pen.line(0xffdf83, 5, 0.95));
+            solid.moveTo(x, y + 2).lineTo(end, y + 24).stroke(pen.line(0xfff6b7, 5, 0.82));
+        }
+        lineAlong(solid, d.pts).stroke(pen.line(0xfff8b5, 11));
+        lineAlong(solid, offset(d.pts, 28)).stroke(pen.line(0xf6b14d, 6));
+        for (const [x, y] of [d.pts[0], d.pts.at(-1)]) {
+            // The same little bolt at both ends is visible even if a phone
+            // only shows the near cliff. Light comes from these pencil marks.
+            const glow = glowAt(x, y - 80, 1, 0xffc15d, 0.6, c);
+            glow.width = 318; glow.height = 370;
+            beam.moveTo(x, y).lineTo(x, y - 85).stroke(pen.line(0xffcf59, 11));
+            const bolt = [[10, -208], [-41, -140], [-6, -140], [-20, -86], [42, -160], [8, -160], [26, -208]];
+            poly(beam, bolt.map(([dx, dy]) => [x + dx, y + dy])).fill(pen.fill(0xffce52)).stroke(pen.line(0xfff6b2, 6));
+            for (const side of [-1, 1]) {
+                beam.moveTo(x + 54 * side, y - 180).lineTo(x + 77 * side, y - 194)
+                    .moveTo(x + 58 * side, y - 131).lineTo(x + 89 * side, y - 127).stroke(pen.line(0xffdd85, 5));
+            }
+        }
+        const ink = new PIXI.Graphics();
+        c.addChild(beam, marks, solid, ink);
+        return { c, marks, solid, ink };
+    }
+
     function buildDashed(d) {
+        if (d.inkWhen === 'flash') {
+            S.dashed.set(d.id, { d, ...drawLightningSpan(d), drawn: -1, tone: DASH_TONE.light });
+            return;
+        }
         const c = new PIXI.Container();
         const dash = new PIXI.Graphics();
         const pts = resampleX(d.pts, 8);
@@ -996,17 +1045,26 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
     function updateDashed() {
         for (const v of S.dashed.values()) {
             const done = G.flags.has(v.d.flag);
-            v.c.visible = !done;
-            // Blixtbron shows only while the lightning lights it
-            if (v.d.inkWhen === 'flash') v.c.alpha = lerp(v.c.alpha, G.flags.has('flash') ? 1 : 0.1, 0.25);
-            const t = v.d._ink || 0;
+            const crossing = G.player.streck;
+            const onLine = crossing?.d.id === v.d.id;
+            if (v.marks) {
+                // Flash gates entry. A gallop already on the line always finishes,
+                // even if the light goes out while the horse is over the chasm.
+                v.c.visible = done || onLine || G.flags.has(v.d.inkWhen);
+                v.marks.visible = v.ink.visible = !done;
+                v.solid.visible = done;
+                v.c.alpha = done ? 0.84 : 1;
+            } else v.c.visible = !done;
+            const t = onLine ? v.d._ink || 0 : 0;
             if (Math.abs(t - v.drawn) < 0.01) continue;
             v.drawn = t;
             v.ink.clear();
             if (t <= 0) continue;
             const pts = resampleX(v.d.pts, 10), n = Math.max(2, Math.round(pts.length * t));
-            lineAlong(v.ink, pts.slice(0, n)).stroke(pen.line(v.tone.ink, 14, 0.95));
-            lineAlong(v.ink, pts.slice(0, n)).stroke(pen.line(v.tone.edge, 2.2));
+            if (crossing.dir < 0) pts.reverse();
+            const stroke = pts.slice(0, n);
+            lineAlong(v.ink, stroke).stroke(pen.line(v.tone.ink, v.marks ? 23 : 14, 0.95));
+            lineAlong(v.ink, stroke).stroke(pen.line(v.tone.edge, 2.2));
         }
     }
 

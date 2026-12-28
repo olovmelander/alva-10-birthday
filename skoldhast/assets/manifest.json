@@ -10,8 +10,9 @@
    "images": [
     "hero.webp"
    ],
-   "bytes": 104886,
-   "frames": 32
+   "bytes": 104582,
+   "frames": 32,
+   "mip": true
   },
   "npcs": {
    "bundle": "boot",
@@ -22,8 +23,9 @@
    "images": [
     "npcs.webp"
    ],
-   "bytes": 119024,
-   "frames": 43
+   "bytes": 119624,
+   "frames": 43,
+   "mip": true
   },
   "npcs-sea": {
    "bundle": "sea",
@@ -34,8 +36,9 @@
    "images": [
     "npcs-sea.webp"
    ],
-   "bytes": 3572,
-   "frames": 2
+   "bytes": 3532,
+   "frames": 2,
+   "mip": true
   },
   "npcs-land": {
    "bundle": "land",
@@ -46,8 +49,9 @@
    "images": [
     "npcs-land.webp"
    ],
-   "bytes": 20518,
-   "frames": 3
+   "bytes": 20504,
+   "frames": 3,
+   "mip": true
   },
   "npcs-bay": {
    "bundle": "bay",
@@ -58,8 +62,9 @@
    "images": [
     "npcs-bay.webp"
    ],
-   "bytes": 93176,
-   "frames": 30
+   "bytes": 93452,
+   "frames": 30,
+   "mip": true
   },
   "table": {
    "bundle": "boot",
@@ -690,7 +695,7 @@
     "assets/ui-icons.webp",
     "assets/hero-rig.json"
    ],
-   "bytes": 1283216
+   "bytes": 1283512
   },
   "sea": {
    "files": [
@@ -704,7 +709,7 @@
     "assets/mat-deep.webp",
     "assets/mat-glass.webp"
    ],
-   "bytes": 485316
+   "bytes": 485276
   },
   "land": {
    "files": [
@@ -719,7 +724,7 @@
     "assets/mat-grass.webp",
     "assets/mat-earth.webp"
    ],
-   "bytes": 334742
+   "bytes": 334728
   },
   "bay": {
    "files": [
@@ -734,7 +739,7 @@
     "assets/bg-bay-under.webp",
     "assets/mat-cream.webp"
    ],
-   "bytes": 836602
+   "bytes": 836878
   },
   "evening": {
    "files": [
@@ -753,5 +758,5 @@
    "bytes": 569682
   }
  },
- "built": "2026-11-04"
+ "built": "2026-12-28"
 }

@@ -26,6 +26,12 @@ export function createAssets(PIXI, base) {
         return manifest;
     }
 
+    function useMipmaps(source) {
+        source.autoGenerateMipmaps = true;
+        source.style.mipmapFilter = 'linear';
+        source.style.update?.();
+    }
+
     function load(bundle) {
         if (closed) throw new Error('assets are closed');
         if (!manifest) throw new Error('assets.init() first');
@@ -38,7 +44,11 @@ export function createAssets(PIXI, base) {
                 jobs.push(PIXI.Assets.load(u).then((sheet) => {
                     loadedUrls.add(u);
                     if (closed) return;
-                    for (const [k, t] of Object.entries(sheet.textures || {})) frames.set(k, t);
+                    // Atlas frames share a source. Opt in only on sheets packed
+                    // with a wide gutter, before their first GPU upload.
+                    const textures = Object.entries(sheet.textures || {});
+                    if (a.mip && textures.length) useMipmaps(textures[0][1].source);
+                    for (const [k, t] of textures) frames.set(k, t);
                 }).catch((e) => console.warn('atlas', name, e)));
             }
         }
@@ -59,11 +69,7 @@ export function createAssets(PIXI, base) {
                 // Parallax layers are drawn smaller than stored while they scroll;
                 // mipmaps keep their thin strokes from shimmering. Pixi builds them
                 // when the texture first reaches the GPU.
-                if (im.mip) {
-                    t.source.autoGenerateMipmaps = true;
-                    t.source.style.mipmapFilter = 'linear';
-                    t.source.style.update?.();
-                }
+                if (im.mip) useMipmaps(t.source);
                 images.set(name, t);
             }).catch((e) => console.warn('image', name, e)));
         }

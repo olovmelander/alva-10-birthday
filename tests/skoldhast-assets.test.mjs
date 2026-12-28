@@ -108,3 +108,45 @@ test('a failed background request cannot prevent close from unloading successful
     assert.equal(assets.loaded('sea'), false);
     assert.throws(() => assets.load('sea'), /closed/, 'an ended session cannot start another load');
 });
+
+test('character smoothing is set once per shared atlas and leaves ordinary props alone', async (t) => {
+    const manifest = { atlases: {
+        hero: { bundle: 'boot', files: ['hero.json'], mip: true },
+        props: { bundle: 'boot', files: ['props.json'] }
+    } };
+    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => manifest }));
+    let updates = 0;
+    const source = { style: { update() { updates++; } } }, prop = { style: {} };
+    const assets = createAssets({ Assets: {
+        load: async url => ({ textures: url.endsWith('hero.json') ? { eye: { source }, mane: { source } } : { leaf: { source: prop } } }),
+        unload: async () => {}
+    } }, base);
+    await assets.init();
+    await Promise.all([assets.load('boot'), assets.load('boot')]);
+    assert.equal(assets.frame('mane').source.autoGenerateMipmaps, true);
+    assert.equal(assets.frame('eye').source.style.mipmapFilter, 'linear');
+    assert.equal(updates, 1);
+    assert.deepEqual(assets.frame('leaf').source, { style: {} });
+    await assets.close();
+});
+
+test('the shipped character sheets have room to filter without picking up a neighbouring frame', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const read = async file => JSON.parse(await readFile(new URL('../skoldhast/assets/' + file, import.meta.url), 'utf8'));
+    const { atlases } = await read('manifest.json');
+    assert.ok(atlases.hero.mip && atlases.npcs.mip);
+    const padding = 12;
+    for (const sheet of Object.values(atlases).filter(a => a.mip)) {
+        for (const file of sheet.files) {
+            const { frames, meta } = await read(file);
+            const items = Object.entries(frames);
+            for (const [i, [key, { frame: a }]] of items.entries()) {
+                assert.ok(Math.min(a.x, a.y, meta.size.w - a.x - a.w, meta.size.h - a.y - a.h) >= padding, key);
+                for (const [other, { frame: b }] of items.slice(i + 1)) {
+                    const gap = Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
+                    assert.ok(gap >= padding * 2, key + ' beside ' + other);
+                }
+            }
+        }
+    }
+});

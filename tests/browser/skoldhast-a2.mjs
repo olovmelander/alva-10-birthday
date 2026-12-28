@@ -172,6 +172,50 @@ await check('all four pages draw at phone portrait size (390×844)', async () =>
     await p.close();
 });
 
+await check('lightning bridge follows the start window and the gallop from either bank', async () => {
+    const p = await page({ width: 390, height: 844 }, profile([...SEEN, 'lantern', 'storm_source', 'topp_reached',
+        'wind_passed', 'b:topp', 'b:windKlo', 'b:blixtbro'], 'topp'));
+    await p.click('.a2-title .sk-pbtn.primary');
+    await p.waitForFunction(() => window.__skoldhast2.debug.mode === 'play', null, { timeout: 30000 });
+    for (const dir of [1, -1]) {
+        const result = await dbg(p, async dir => {
+            const { STEP, C, stepPlayer, snapshot } = await import('/skoldhast/src/sim.mjs');
+            const api = window.__skoldhast2, { G, app, view } = api.debug;
+            api.pause();
+            G.flags.delete('t2_bridge');
+            G.flags.delete('flash');
+            const d = G.sceneDef.dashed.find(d => d.inkWhen === 'flash');
+            const [x, y] = dir === 1 ? d.pts[0] : d.pts.at(-1);
+            G.goto('topp', { x: x - dir * 4, y, facing: dir, mode: 'ground' });
+            view.setScene('topp');
+            const span = app.stage.getChildByLabel('lightning-span', true);
+            const state = () => {
+                view.render(1 / 30, snapshot(G.player, 1, G.terrain, G.time));
+                if (!span.visible) return 'dark';
+                if (span.getChildByLabel('fixed-deck').visible) return 'solid';
+                return span.getChildByLabel('live-dashes').visible ? 'lit' : 'missing';
+            };
+            const phases = [state()];
+            G.flags.add('flash');
+            phases.push(state());
+            G.player.vx = dir * C.gallop;
+            const step = () => stepPlayer(G.player, { x: dir, y: 0 }, G, STEP, []);
+            step();
+            G.flags.delete('flash');
+            for (let i = 0; i < 30; i++) step();
+            phases.push(G.player.mode, state());
+            const ink = span.children.at(-1).getLocalBounds();
+            const fromBank = Math.abs((dir === 1 ? ink.minX : ink.maxX) - x) < 20;
+            for (let i = 0; i < 180 && !G.flags.has(d.flag); i++) step();
+            phases.push(state());
+            return { phases, fromBank, crossed: G.flags.has(d.flag) };
+        }, dir);
+        assert.deepEqual(result, { phases: ['dark', 'lit', 'streck', 'lit', 'solid'], fromBank: true, crossed: true });
+    }
+    assert.deepEqual(p.errors, []);
+    await p.close();
+});
+
 await check('who speaks is seen on a phone held upright: the camera takes Klo in, or a badge points to him (390×844)', async () => {
     const p = await page({ width: 390, height: 844 }, profile([...SEEN]));
     await p.click('.a2-title .sk-pbtn.primary');

@@ -65,20 +65,23 @@ export function createWaterLight(PIXI, water, { underwater = false } = {}) {
 export function createAtmosphere(PIXI, { scene = 'land' } = {}) {
     const view = new PIXI.Container(); view.label = 'pencil-atmosphere';
     const rays = [], marks = [];
-    for (let i = 0; i < 4; i++) {
+    // The slanted kelp shafts enter from a cell beyond the right edge.
+    const rayCount = scene === 'kelp' ? 6 : 4;
+    for (let i = 0; i < rayCount; i++) {
         const ray = new PIXI.Graphics();
         // Sparse broken hatching over a little reserved paper. The shafts have
         // real world depth; moving the camera cannot stretch them to the floor.
         // A soft wedge of light with only a few short, faint strokes inside it:
         // long thin parallel lines read as rain falling through the water.
-        ray.poly([-18, 0, 18, 0, 180, 1000, 104, 1000]).fill({ color: 0xe9f0d5, alpha: .034 });
-        ray.poly([-8, 0, 8, 0, 150, 1000, 128, 1000]).fill({ color: 0xf4f4d9, alpha: .028 });
+        const drift = scene === 'kelp' ? -480 : 140;
+        ray.poly([-18, 0, 18, 0, drift + 40, 1000, drift - 36, 1000]).fill({ color: 0xe9f0d5, alpha: .034 });
+        ray.poly([-8, 0, 8, 0, drift + 10, 1000, drift - 12, 1000]).fill({ color: 0xf4f4d9, alpha: .028 });
         if (scene === 'kelp') {
             // The shallows split one shaft into bands. Fade them in short
             // overlapping sections, so no hard edge hangs just above the bed.
             for (let n = 0; n < 7; n++) {
-                const end = 660 + 56 * n, at = (x, y) => x * (1 + y / 640) + 0.14 * y;
-                for (const [x, w, a] of [[-54, 118, 0.011], [-76, 11, 0.015], [23, 12, 0.02]]) {
+                const end = 650 + 56 * n, at = (x, y) => x * (1 + y / 560) + drift * y / 1000;
+                for (const [x, w, a] of [[-54, 118, 0.019], [-79, 11, 0.023], [23, 12, 0.02], [90, 35, 0.012]]) {
                     ray.poly([x, 0, x + w, 0, at(x + w, end), end, at(x, end), end])
                         .fill({ color: 0xcaffdf, alpha: a });
                 }
@@ -88,7 +91,7 @@ export function createAtmosphere(PIXI, { scene = 'land' } = {}) {
             const x = -10 + j * 10;
             for (let part = 0; part < 3; part++) {
                 const y = 60 + part * 300 + j % 3 * 41, end = y + 70 - part * 10;
-                ray.moveTo(x + y * .14, y).lineTo(x + end * .14 + j * 2, end)
+                ray.moveTo(x + y * drift / 1000, y).lineTo(x + end * drift / 1000 + j * 2, end)
                     .stroke({ width: 3 + j % 2, color: 0xf4f4d9, alpha: (.06 - part * .015) });
             }
         }
@@ -122,12 +125,12 @@ export function createAtmosphere(PIXI, { scene = 'land' } = {}) {
                 const ray = rays[i], cell = firstRay + i;
                 const depth = 1450 + hash(cell + 21) * 750;
                 ray.visible = underwater && !evening && bottom > waterTop && top < waterTop + depth
-                    && cell * rayCell < right + 60;
+                    && cell * rayCell < right + (scene === 'kelp' ? 850 : 60);
                 if (!ray.visible) continue;
                 ray.x = cell * rayCell + hash(cell + 83) * 145;
                 // The land entrance is a roofed coastal tunnel. Open-water
-                // daylight starts seaward of that ceiling, at seven horse lengths.
-                if (scene === 'kelp' && ray.x < 1400) { ray.visible = false; continue; }
+                // daylight cannot slant back under the ceiling at x = 1400.
+                if (scene === 'kelp' && ray.x - 810 < 1400) { ray.visible = false; continue; }
                 ray.y = waterTop;
                 ray.scale.y = depth / 1000;
                 if (scene === 'kelp') ray.scale.x = 1 + Math.sin(t * 0.34 + cell) * 0.15;

@@ -844,11 +844,21 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
         const top = d.waterTop, x0 = def.bounds.x0 - h(20), x1 = def.bounds.x1 + h(20), deep = def.bounds.y1 - top;
         // Broad underpainting sits behind the pencil backdrop and fronds; the
         // front tint stays light enough to retain the hero's paper and warm hair.
-        const body = new PIXI.Sprite(gradientTexture([[0, 'rgba(222,237,218,0.24)'], [0.12, 'rgba(192,218,201,0.1)'], [0.3, 'rgba(47,103,102,0.02)'], [0.72, 'rgba(28,76,83,0.25)'], [1, 'rgba(21,61,73,0.44)']]));
+        const body = new PIXI.Sprite(gradientTexture([
+            [0, 'rgba(213,255,225,0.32)'], [0.12, 'rgba(91,220,195,0.29)'],
+            [0.3, 'rgba(11,145,150,0.42)'], [0.46, 'rgba(8,81,105,0.52)'],
+            [0.72, 'rgba(15,67,86,0.36)'], [1, 'rgba(21,61,73,0.44)']
+        ]));
         body.position.set(x0, top); body.width = x1 - x0; body.height = deep; body.label = 'water-depth';
         const underside = new PIXI.Sprite(gradientTexture([[0, 'rgba(246,247,223,0.34)'], [0.35, 'rgba(233,241,221,0.13)'], [1, 'rgba(233,241,221,0)']]));
         underside.position.set(x0, top); underside.width = x1 - x0; underside.height = 70; underside.label = 'water-underside';
         L.far.addChild(body, underside);
+        if (def.id === 'kelp') {
+            const bed = def.surfaces.find(s => s.id === 'seabed');
+            if (bed) buildReef(bed.pts);
+            // Shafts fall across both distant banks, behind the actual kelp.
+            L.far.addChild(d.atmosphere.view);
+        }
         // the deep shade also falls on the seabed and the swimmer, gently
         const shade = new PIXI.Sprite(gradientTexture([[0, 'rgba(26,68,73,0)'], [0.45, 'rgba(26,68,73,0)'], [1, 'rgba(26,68,73,0.10)']]));
         shade.position.set(x0, top); shade.width = x1 - x0; shade.height = deep; shade.label = 'water-deep-shade';
@@ -874,8 +884,39 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
             g.x = x + (r - 0.5) * 30; g.y = y + 10 + r * 26;
             const fade = 1 - (y - top) / h(7.2);
             L.terrainBack.addChild(g);
-            d.caustics.push({ g, base: 0.26 + 0.32 * fade, phase: r * 6.3, x: g.x });
+            d.caustics.push({ g, base: 0.42 + 0.27 * fade, phase: r * 6.3, x: g.x });
         }
+    }
+
+    // Two distant banks of eelgrass, confined to the open shallows. They
+    // end at the lip of the trench, keeping the lanternfish route clear.
+    function buildReef(bed) {
+        const reef = new PIXI.Graphics();
+        reef.label = 'distant-reef';
+        const x0 = bed[0][0], x1 = bed.at(-1)[0];
+        const hash = n => { const v = Math.sin(n * 91.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
+        for (const [layer, col, opacity] of [[0, 0x12506a, 0.23], [1, 0x123f50, 0.38]]) {
+            const bank = [], n = 92;
+            for (let i = 0; i <= n; i++) {
+                const x = lerp(x0, x1, i / n), seed = i + layer * 115;
+                const wave = 0.5 + 0.5 * Math.sin(i * 0.38 + layer * 4);
+                const rise = (layer ? 48 : 103) + wave * 69 + hash(seed) * 24;
+                const y = heightOn(bed, x) - rise * Math.min(1, i / 7, (n - i) / 7);
+                bank.push(x, y);
+                if (i < 3 || i > n - 3 || hash(seed + 83) > 0.34 + wave * 0.48) continue;
+                for (let j = 0; j < 4; j++) {
+                    const len = 34 + hash(seed * 4 + j) * (layer ? 90 : 155);
+                    const lean = (j - 1) * 24, base = x + (j - 2) * 10;
+                    const bend = 15 + hash(i + 11 * j) * 33;
+                    reef.moveTo(base - 7, y + 9)
+                        .bezierCurveTo(base - bend, y - len * 0.47, base + lean + bend, y - len * 0.76, base + lean, y - len)
+                        .bezierCurveTo(base + lean + bend + 22, y - len * 0.79, base - bend + 22, y - len * 0.47, base + 8, y + 9)
+                        .fill(pen.fill(col, opacity));
+                }
+            }
+            reef.poly([...bank, ...bed.slice().reverse().flat()]).fill(pen.fill(col, opacity));
+        }
+        L.far.addChild(reef);
     }
 
     /** The underside of a cave roof at x, or null where there is none. */

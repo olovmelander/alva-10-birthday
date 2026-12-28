@@ -219,17 +219,39 @@ export function createSky(RAW, PIXI, app, pen) {
         const disc = new PIXI.Graphics();
         disc.circle(0, 0, R).fill(pen.fill(0xb79be6));
         const stripes = [0xf2a0c4, 0x7fd4d0, 0xf6e08a, 0xb79be6, 0xe6a6d8, 0x8fc9f0, 0xf2a0c4];
+        // Mira's colours wrap round the planet. Each band has a lighter
+        // pencil trace and a broken edge that follows the same latitude.
+        function belt(latitude, seed) {
+            const pts = [];
+            for (let j = -20; j <= 20; j++) {
+                const x = j / 20;
+                const bow = Math.sqrt(1 - x * x) * (1 - latitude * latitude);
+                const ripple = 4 * Math.sin(x * 13 + seed) + hash(j, seed) * 4;
+                pts.push([x * R, R * (latitude + 0.18 * bow) + ripple]);
+            }
+            return pts;
+        }
         for (let i = 0; i < stripes.length; i++) {
-            const y0 = -R + (i + 0.5) * (2 * R / stripes.length), hh = R * 0.17;
-            disc.poly([-R, y0 - hh / 2, R, y0 - hh / 2 - 30, R, y0 + hh / 2 - 30, -R, y0 + hh / 2]).fill({ color: stripes[i], alpha: 0.55 });
-            disc.poly([-R, y0 - hh / 2, R, y0 - hh / 2 - 30, R, y0 + hh / 2 - 30, -R, y0 + hh / 2]).fill(pen.hatch(stripes[i], 0.35));
+            const lat = (i + 0.5) * 2 / stripes.length - 1;
+            const width = 0.07 + 0.04 * hash(i, 47);
+            const edge = belt(lat - width, i);
+            const band = [...edge, ...belt(lat + width, i + 3).reverse()].flat();
+            disc.poly(band).fill({ color: stripes[i], alpha: 0.74 });
+            disc.poly(band).fill(pen.hatch(stripes[i], 0.62));
+            disc.poly(edge.flat(), false).stroke(pen.line(0xffefd7, 7, 0.65));
+            disc.poly(belt(lat + width + 0.025, i + 3).flat(), false).stroke(pen.line(stripes[i], 9, 0.77));
         }
         const clip = new PIXI.Graphics(); clip.circle(0, 0, R).fill(0xffffff);
         disc.mask = clip;
         const shade = new PIXI.Graphics();
-        shade.circle(R * 0.45, R * 0.15, R * 1.05).fill({ color: 0x0b0d22, alpha: 0.62 });
+        for (let i = 0; i < 9; i++) {
+            shade.circle(R * 0.50, R * 0.18, R * (0.77 + i * 0.044)).fill({ color: 0x181746, alpha: 0.11 });
+        }
         shade.mask = clip;
-        const line = new PIXI.Graphics(); line.circle(0, 0, R).stroke(pen.line(0x4f3f78, 6, 0.9));
+        const line = new PIXI.Graphics();
+        line.circle(0, 0, R).stroke(pen.line(0x4f3f78, 6, 0.9));
+        line.arc(0, 0, R - 10, 3.2, 5.19).stroke(pen.line(0xffc7ea, 19, 0.53));
+        line.arc(0, 0, R - 2, 3.62, 5.28).stroke(pen.line(0xfff2d8, 6));
         body.addChild(disc, clip, shade, line);
         ringPart(ringsFront, true);
         planet.addChild(ringsBack, body, ringsFront);

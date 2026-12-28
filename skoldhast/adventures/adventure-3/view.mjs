@@ -311,6 +311,51 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         makeTooth();
     }
 
+    // Ice on Ringo. Use the terrain for the snow line, then split only the
+    // underside into pieces of blue, mint and lilac pencil. The thin bridge
+    // the player draws has its own, much shallower silhouette.
+    function drawFloe(gr, top) {
+        const x0 = top[0][0], x1 = top.at(-1)[0];
+        const n = Math.ceil((x1 - x0) / h(1.34));
+        const bottom = [];
+        for (let i = 0; i <= n; i++) {
+            const edge = i === 0 || i === n;
+            const x = lerp(x0, x1, (i + (edge ? 0 : (hash(i, x0) - 0.5) * 0.76)) / n);
+            const depth = edge ? 0.35 : 0.53 + 0.54 * hash(x, 41);
+            bottom.push([x, heightOn(top, x) + h(depth)]);
+        }
+        const body = [...top, ...bottom.slice().reverse()];
+        poly(gr, body).fill({ color: 0x98d6eb });
+        for (let i = 0; i < n; i++) {
+            const a = bottom[i], b = bottom[i + 1];
+            const x = a[0], u = b[0], y = heightOn(top, x), v = heightOn(top, u);
+            const left = [x, y + 15], right = [u, v + 15];
+            const k = 0.27 + 0.48 * hash(x, 28);
+            const cut = [lerp(x, u, k), lerp(lerp(y, v, k), lerp(a[1], b[1], k), 0.38 + hash(x, 17) * 0.36)];
+            const violet = hash(x, 23) > 0.68;
+            poly(gr, [a, b, cut]).fill(pen.fill(violet ? 0x726ab7 : 0x3266ac, 0.92));
+            poly(gr, [left, a, cut]).fill(pen.fill(violet ? 0xb9a8eb : 0x529dc7, 0.86));
+            poly(gr, [cut, right, b]).fill(pen.fill(hash(x, 14) > 0.45 ? 0x75b2e0 : 0x56bfc7, 0.9));
+            poly(gr, [left, cut, right]).fill(pen.fill(0xdfffff, 0.92));
+            const flip = hash(x, 88) < 0.5;
+            const face = flip ? [right, cut, a] : [left, cut, b];
+            const tip = [lerp(x, u, flip ? 0.14 : 0.86), lerp(y, v, flip ? 0.14 : 0.86) + 14];
+            poly(gr, [cut, tip, face[2]]).fill(pen.hatch(0xf0ffff, 0.85));
+            lineAlong(gr, face).stroke(pen.line(0xe4fdff, 3.2, 0.8));
+            // Air trapped in pairs, well below the surface.
+            if (i > 0 && hash(x, 22) > 0.55) {
+                gr.circle(x + 13, y + 55, 9).stroke(pen.line(0xebffff, 3, 0.9));
+                gr.circle(x - 4, y + 74, 4).fill(pen.fill(0xebffff));
+            }
+        }
+        poly(gr, body).fill(pen.hatch(0x5961ac, 0.33));
+        lineAlong(gr, bottom).stroke(pen.line(0x80e5fb, 4, 0.9));
+        const snow = top.map(([x, y]) => [x, y + 21 + 9 * hash(x, 62)]);
+        poly(gr, [...top, ...snow.reverse()]).fill({ color: 0xf3ffff, alpha: 0.9 });
+        lineAlong(gr, offset(top, 12)).stroke(pen.line(0xc0e6f4, 8, 0.85));
+        lineAlong(gr, top).stroke(pen.line(0xfffcf1, 5));
+    }
+
     // the ground of each kind (built once)
     function buildSurface(s, def) {
         const c = new PIXI.Container(); c.label = 's-' + s.id;
@@ -448,20 +493,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                     lineAlong(gr, top).stroke(pen.line(PAL.iceInk, 2.6)); lineAlong(gr, offset(top, h(0.32))).stroke(pen.line(PAL.iceInk, 1.6, 0.7));
                     break;
                 }
-                // a floe of the ring: ice, its thickness hanging below, facets and glints
-                const depth = h(0.9);
-                const under = [];
-                for (let i = 12; i >= 0; i--) { const x = lerp(x0, x1, i / 12); under.push([x, (heightOn(s.pts, x) ?? 0) + depth * (0.55 + hash(i, x0) * 0.45) * (i === 0 || i === 12 ? 0.35 : 1)]); }
-                const pts = [...top, ...under];
-                poly(gr, pts).fill({ color: 0xcde8f6 });
-                poly(gr, pts).fill(pen.fill(0xcde8f6, 0.5));
-                poly(gr, pts).fill(pen.hatch(0x8fbad6, 0.5));
-                for (let x = x0 + h(0.6); x < x1 - h(0.4); x += h(0.9) + hash(x, 12) * h(1.4)) {
-                    const y = heightOn(s.pts, x) ?? 0;
-                    gr.moveTo(x, y + h(0.1)).lineTo(x + h(0.3), y + h(0.55)).lineTo(x + h(0.1), y + h(0.8)).stroke(pen.line(0x6a9ec0, 1.6, 0.6));
-                }
-                poly(gr, [...top, ...offset(top, h(0.12)).reverse()]).fill({ color: 0xffffff, alpha: 0.6 });
-                poly(gr, pts).stroke(pen.line(PAL.iceInk, 2.4, 0.9));
+                drawFloe(gr, top);
                 break;
             }
             case 'dent': {
@@ -1266,7 +1298,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         // Ringo: big behind the ring; far and small from the constellations
         const pl = sky.planet;
         pl.visible = id === 'ring' || id === 'stjarn';
-        if (id === 'ring') { const s = Math.max(W, H) / 1350; pl.scale.set(s); pl.position.set(W * 0.7 - cam.x * cam.zoom * 0.02, H * 0.98 + s * 260 - cam.y * cam.zoom * 0.015); pl.alpha = 0.92; }
+        if (id === 'ring') { const s = Math.max(W, H) / 1350; pl.scale.set(s); pl.position.set(W * 0.7 - cam.x * cam.zoom * 0.02, H * 0.98 + s * 196 - cam.y * cam.zoom * 0.015); pl.alpha = 0.92; }
         else if (id === 'stjarn') { const s = Math.min(W, H) / 7000; pl.scale.set(s); pl.position.set(W * 0.6 - cam.x * cam.zoom * 0.006, H * 0.07); }
         // the Moon in the sky: small from the constellations and the ring
         const m = sky.moon;
