@@ -683,45 +683,64 @@ export function createStory(G, io) {
         const sp = G.scenes.strand.spots;
         G.player.vx = 0;
         await fx('focus', { x: sp.nest.x, y: sp.nest.y - 0.6 * HL, zoom: 1.0, fit: ['tukan', 'klo'] });
-        await say(STORY.finale);
-        await fx('eggsToNest', {});
-        G.flag('eggs_in_nest');
-        setupActors(); // Skatan and Tordyveln come to see
-        Object.assign(G.actors.moln, { scene: 'strand', x: sp.cloudSky.x, y: sp.cloudSky.y, pose: 'hope', visible: true });
-        await fx('cloudArrive', {});
-        await say(STORY.gather);
-        await say(STORY.forgive);
-        await say(STORY.finale2);
-        await fx('moonDraw', {});
-        G.flag('moon'); G.storm = stormLevel(F);
-        clue('moon');
-        G.actors.moln.pose = 'happy';
-        await fx('moonrise', {});
-        // Alva draws the stars round Mira's moon
-        await say(STORY.alvaStars);
-        await fx('starsDraw', {});
-        G.flag('alva_stars');
-        await fx('starsShine', {});
-        await say(STORY.moonUp);
-        const moonTold = ui().caption?.(STORY.moonCaption, 3200);
-        await fx('hatch', {});
-        await moonTold;
-        G.flag('hatched');
-        await say(STORY.hatch);
-        const watchTold = ui().caption?.(STORY.watchCaption, 2600);
-        await fx('gift', {});
-        await watchTold;
-        G.flag('watch_given');
+        if (!F.has('eggs_in_nest')) {
+            await say(STORY.finale);
+            await fx('eggsToNest', {});
+            G.flag('eggs_in_nest');
+            setupActors(); // Skatan and Tordyveln come to see
+        }
+        // On a return visit setupActors has already placed the guests and Molnet.
+        if (!F.has('moon')) {
+            await fx('cloudArrive', {});
+            await say(STORY.gather);
+            await say(STORY.forgive);
+            await say(STORY.finale2);
+            await fx('moonDraw', {});
+            G.flag('moon'); G.storm = stormLevel(F);
+            clue('moon');
+            G.actors.moln.pose = 'happy';
+            io.save?.();
+            await fx('moonrise', {});
+        }
+        if (!F.has('alva_stars')) {
+            await say(STORY.alvaStars);
+            await fx('starsDraw', {});
+            G.flag('alva_stars');
+            io.save?.();
+            await fx('starsShine', {});
+        }
+        if (!F.has('hatched')) {
+            await say(STORY.moonUp);
+            const moonTold = ui().caption?.(STORY.moonCaption, 3200);
+            await fx('hatch', {});
+            await moonTold;
+            G.flag('hatched');
+            io.save?.();
+        }
+        if (!F.has('watch_given')) {
+            await say(STORY.hatch);
+            const watchTold = ui().caption?.(STORY.watchCaption, 2600);
+            await fx('gift', {});
+            await watchTold;
+            G.flag('watch_given');
+        }
         await say(STORY.gift);
         if (G.actors.klo) G.actors.klo.pose = 'faint';
         await say(STORY.faint);
         await say(STORY.skataGift);
         G.flag('skata_gift');
         if (G.actors.skata) G.actors.skata.pose = 'idle';
+        G.flag('epilogue_pending');
         G.flag('ended');
         G.setCheckpoint('nest');
         io.save?.({ ended: true });
+        await finishAtTable();
+    }
+
+    async function finishAtTable() {
         await fx('epilogue', {});
+        F.delete('epilogue_pending');
+        io.save?.({ ended: true });
         if (G.actors.klo) G.actors.klo.pose = 'idle';
         await fx('ending', {});
         // while the ending card covered the page, the guests went home: Skatan to her tree, Tordyveln with his new
@@ -948,6 +967,10 @@ export function createStory(G, io) {
             if (F.has('coin_given') && !F.has('egg_e7')) collectEgg(G, 'e7');
             if (F.has('cloud_met') && !F.has('egg_e5')) collectEgg(G, 'e5');
             setupActors();
+            if (F.has('epilogue_pending') && F.has('ended')) {
+                beat('finale', finishAtTable);
+                return;
+            }
             if (!done('arrive')) arrive();
             if (F.has('cloud_met') && G.sceneId === 'topp' && !F.has('ended')) rideHome();
             else if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL && !F.has('ended') && G.sceneId === 'strand') maybeFinale(true);

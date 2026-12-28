@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTrace, fitRect, fromUnit, simplifyStroke, toUnit } from '../skoldhast/src/drawing-geometry.mjs';
+import { createTrace, fitRect, fromUnit, guideThrough, simplifyStroke, toUnit } from '../skoldhast/src/drawing-geometry.mjs';
 
 test('a fast trace crosses intermediate anchors even when the browser coalesces movement', () => {
     const trace = createTrace([[40, 200], [140, 200], [240, 200], [340, 200]]);
@@ -74,4 +74,28 @@ test('saved free strokes are bounded to 200 points without moving endpoints or f
     assert.deepEqual(simplified.at(-1), source.at(-1));
     assert.ok(Math.max(...simplified.map(p => p[1])) - Math.min(...simplified.map(p => p[1])) > 0.58);
     assert.equal(source.length, 6000, 'the original draft is not mutated');
+});
+
+test('a closed guide visits its start twice without losing the circle or the last stroke', () => {
+    const line = [[0, 0], [1, -1], [2, 0], [1, 1], [0, 0]], path = [[0, 0], [2, 0], [0, 0]];
+    assert.deepEqual(guideThrough(line, path, 1), [[0, 0]]);
+    assert.deepEqual(guideThrough(line, path, 2), line.slice(0, 3));
+    assert.deepEqual(guideThrough(line, path, 3), line);
+    assert.deepEqual(guideThrough(line, path.slice(0, 2), 2), line.slice(0, 3));
+});
+
+test('Mira’s moon can be traced in either direction from the same first dot, including after a turn', () => {
+    const points = [[0, -50], [50, 0], [0, 50], [-50, 0], [0, -50 + 1e-12]];
+    for (const reverse of [false, true]) {
+        const path = reverse ? points.slice().reverse() : points;
+        const trace = createTrace(points, { allowReverse: true });
+        trace.begin(path[0]);
+        trace.move(path[1]);
+        trace.end();
+        assert.equal(trace.reversed, reverse);
+        assert.equal(trace.progress, 2);
+        trace.setAnchors(points.map(([x, y]) => [2 * x, 2 * y]));
+        for (const [x, y] of path.slice(2)) { trace.begin([2 * x, 2 * y]); trace.end(); }
+        assert.equal(trace.complete, true);
+    }
 });

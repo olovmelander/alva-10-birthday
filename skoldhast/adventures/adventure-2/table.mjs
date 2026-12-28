@@ -15,6 +15,7 @@ import { pencilStyle, pencilPixi } from '../../src/pencil-style.mjs';
 import { createKlo } from '../../src/klo.mjs';
 import { createUserCloud, paintUserCloud, CLOUD_PENCILS } from '../../src/user-cloud.mjs';
 import { createTukan, createNest, createEgg, createHatchling, createCloud, createHearts } from './characters.mjs';
+import { ALVA_STARS, starPoints } from './moon.mjs';
 import { TABLE, WORDS } from './content/sv.mjs';
 import { DRAWING } from '../../src/content/sv.mjs';
 
@@ -420,9 +421,11 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         moon.circle(820, 130, 70).fill(pen.fill(0xf8ebb4)).stroke(pen.line(0x8a6cc0, 3));
         moon.circle(800, 115, 12).fill(pen.hatch(0xe2cf86, 0.9)); moon.circle(840, 150, 16).fill(pen.hatch(0xe2cf86, 0.8));
         // Alva's stars round Mira's moon
-        for (const [x, y, r] of [[700, 150, 16], [760, 70, 11], [905, 80, 13], [930, 175, 10], [860, 230, 9]]) {
-            moon.moveTo(x - r, y).lineTo(x + r, y).moveTo(x, y - r).lineTo(x, y + r).stroke(pen.line(0x4f7c3c, 3));
-            moon.moveTo(x - r * 0.5, y - r * 0.5).lineTo(x + r * 0.5, y + r * 0.5).moveTo(x - r * 0.5, y + r * 0.5).lineTo(x + r * 0.5, y - r * 0.5).stroke(pen.line(0xd9b43c, 2));
+        for (const [dx, dy, k] of ALVA_STARS) {
+            const x = 820 + dx * 65, y = 130 + dy * 65;
+            moon.circle(x, y, 22 * k).fill(pen.hatch(0xffe7a4, 0.16));
+            moon.poly(starPoints(x, y, 16 * k).flat()).fill(pen.fill(0xffe9a0)).stroke(pen.line(0x91642a, 2));
+            moon.circle(x - 2, y - 2, 2.4 * k).fill(0xfffdf3);
         }
         D.sky.addChild(moon);
         for (const e of D.eggs) e.e.view.visible = false;

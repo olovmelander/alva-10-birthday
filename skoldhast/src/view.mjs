@@ -15,7 +15,7 @@ import { clipX } from './terrain-shape.mjs';
 import { landscapeCoverage, landscapeShape } from './landscape-edges.mjs';
 import { createKlo } from './klo.mjs';
 import { createGuardian } from './guardian.mjs';
-import { createWaterLight, createAtmosphere } from './scenery.mjs';
+import { createWaterLight, createAtmosphere, createEveningCoast } from './scenery.mjs';
 import { createAir, MOODS } from './atmosphere.mjs';
 import { backdropLayout, preserveBackdropState } from './backdrop-layout.mjs';
 import { kelpGardenLayout } from './underwater-garden.mjs';
@@ -400,6 +400,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
                 s._depths = u;
             }
         }
+        d.beach = d.bg.find(b => b._bg.image === 'bg-beach');
         // One exposed contour from the active collision surfaces. Ramps replace
         // buried terrace tops; they never paint a grass column over the earth.
         const ground = new PIXI.Graphics();
@@ -864,10 +865,16 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
             const w = 22 + r * 26;
             g.moveTo(-w / 2, 0).quadraticCurveTo(0, -6 - r * 4, w / 2, 1).stroke({ width: 3, color: 0xfaffef, alpha: .9, cap: 'round' });
             if (r > 0.4) g.moveTo(-w / 3, 9).quadraticCurveTo(0, 5, w / 3, 10).stroke({ width: 2, color: 0xfaffef, alpha: .6, cap: 'round' });
+            // Interlocking arcs of light on sand. Keep them below the ground
+            // line so they never masquerade as the trail of bubbles to the map.
+            g.moveTo(-w, 16).quadraticCurveTo(-w * 0.45, 28, 0, 15)
+                .quadraticCurveTo(w * 0.32, 9, w, 20).moveTo(0, 15)
+                .quadraticCurveTo(-w * 0.18, 30, w * 0.44, 40)
+                .stroke({ width: 3.2, color: 0xcffff2, alpha: 0.86, cap: 'round' });
             g.x = x + (r - 0.5) * 30; g.y = y + 10 + r * 26;
             const fade = 1 - (y - top) / h(7.2);
             L.terrainBack.addChild(g);
-            d.caustics.push({ g, base: 0.13 + 0.26 * fade, phase: r * 6.3, x: g.x });
+            d.caustics.push({ g, base: 0.26 + 0.32 * fade, phase: r * 6.3, x: g.x });
         }
     }
 
@@ -2230,6 +2237,18 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
             if (it.kind === 'gull' || it.anim === 'cloud') it.s.y = Math.min(it.s.y, skyFloor - H * (it.kind === 'gull' ? 0.06 : 0.2));
             it.s.scale.set(cam.zoom * (it.s._baseScale || 1) * (it.s.scale.x < 0 ? -1 : 1), cam.zoom * (it.s._baseScale || 1));
         }
+        // The extra distance only belongs to the free, evening shore. Keep the
+        // frozen opening, the table picture and the mirror puzzle as drawn.
+        if (S.beach && G.evening && S.beach.alpha > 0 && F.has('plask')) {
+            if (!S.coast) {
+                S.coast = createEveningCoast(PIXI);
+                skyLayer.addChildAt(S.coast.view, 0);
+            }
+            S.coast.view.visible = true;
+            S.coast.view.alpha = S.beach.alpha;
+            S.coast.update({ cam, width: W, height: H, time: scenicTime, seaY: S.beach._bg.seaY,
+                sun: S.sky.find(it => it.anim === 'sun').s });
+        } else if (S.coast) S.coast.view.visible = false;
         placeUserCloud(W, H);
         // decor conditions and label fade
         for (const { s, it, wave } of S.items) {
@@ -2237,6 +2256,13 @@ export function createView(PIXI, app, { assets, G, heroFactory, onFx }) {
             if (it.chapter && !F.has('ch' + it.chapter + '_open') && it.chapter > 1) vis = vis && false;
             s.visible = vis;
             if (it.label) {
+                // In the portrait farewell the end of Alva's handwritten title
+                // fell off the page. Keep its left edge beside the muzzle.
+                if (it.sprite === 'label-skold-hast' && F.has('plask') && s.texture) {
+                    const k = Math.min(1, W * 0.36 / (s.texture.width * cam.zoom));
+                    s.scale.set(k);
+                    s.x = it.x - s.texture.width * (1 - k) / 2;
+                }
                 const d = Math.abs(snap.x - it.x);
                 s.alpha = damp(s.alpha, G.sceneTime < 1.5 || d < h(3.5) ? 1 : 0.0, 2, dt);
                 if (G.finalLabel) s.alpha = G.finalLabel;

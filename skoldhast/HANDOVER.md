@@ -1,3 +1,16 @@
+## A whole-game pass from the shore to the last ten stars
+
+See [the review, next playtests and three contact sheets](../docs/skoldhast/whole-game-audit.md). Includes spoilers for both Kapitel 3 and the end of Äventyr 3.
+
+- **Done.** New underwater light, a sunset after PLASK, glowing cave crystals, reeds around the nest, moonlit craters and a denser Milky Way. There are ten stars in the clearing and on the page. Nova lets the lights go before the count. The player's ten dots reveal a galloping Sköldhästen on the Moon. The constellation returns on the page and in the window. Klo brings the telescope home.
+- **Play and saves.** The drawing guide fits the space between the prompt and the buttons and follows a rotation. Closed outlines survive a return to the first dot. The Moon can be drawn either way. The last two stories remember completed actions and a pending desk scene. Already completed saves still return to exploration.
+- **Decisions.** Kept the voices, Swedish lines, release switches, profile format and Alva's art. New decoration is drawn in code. The optional forgotten-eraser line is still optional. The forest browser test chooses exploration by its Swedish label now that the primary button starts Äventyr 3. It waits at least three frames per line and checks the speaker’s identity against the visible marker.
+- **Checks.** All 528 automated tests passed. The review lists additional Chromium checks. The new tests in `tests/skoldhast-endings.test.mjs` exercise saved states between actions.
+- **Known limits and next work.** A reload during an unfinished drawing starts that drawing over. Recheck reading time, battery and frame times on a smaller phone, then watch a new player handle the final bridge and describe the constellation without prompting.
+- **Frågor till Pappa.** No decision needed. The most useful observation would be whether a child who missed Klo's earlier joke understands Suddet's last line.
+
+---
+
 ## A UX and UI audit of the menus, the HUD and the loader, in all three adventures (18 November)
 
 Pappa: "I want you to do an audit of the UX, UI, Huds, menues and make sure everything is user friendly, looks visually

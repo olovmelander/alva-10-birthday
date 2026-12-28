@@ -19,6 +19,7 @@ import { createAir } from '../../src/atmosphere.mjs';
 import { createKlo } from '../../src/klo.mjs';
 import { createNova, createSuddet, createPip, createKomet, createRocket, createStarLight, createCerealBox, createCrumbs,
     createSkyMoon, createDent, createBearFigure, constellationLine, PAL, starPoints, dashedPath } from './characters.mjs';
+import { starPositions, tracingRect, telescope } from './star-picture.mjs';
 import { createSky } from './view-sky.mjs';
 import { lightState, boxPose, icePose, rocketHere, showerAt, lightFlag, cometState } from './puzzles.mjs';
 
@@ -138,8 +139,8 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
     const anims = [];
     // what the staged moments hold for the frame (the camera's vista, the dread, the outline, …)
     const V = { vista: 0, vistaOn: false, dread: 0, dreadOn: false, outline: 1, outlineDash: 0, selfGlow: 0, black: 0,
-        heroHidden: false, homeCount: null, goldUpTo: null, alvaFocus: 0, alvaFocusOn: false, linesK: 0, numbers: false,
-        extraStars: 0, rimLight: null, forestRise: 0, snore: 0, wagonRoll: 0, bearStand: 0, bearWalk: 0, rub: null,
+        heroHidden: false, homeCount: null, goldUpTo: null, alvaFocus: 0, alvaFocusOn: false, traceRect: null, gift: 0,
+        rimLight: null, forestRise: 0, snore: 0, wagonRoll: 0, bearStand: 0, bearWalk: 0, rub: null,
         cometSweep: null, slingshot: null, rocketRub: null, landing: null, travel: null, earthrise: 0, pipFlash: 0, notesRub: 0 };
 
     // --- textures made once -------------------------------------------------------------------
@@ -339,7 +340,21 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                     const y = heightOn(s.pts, x); if (y === null) continue;
                     const r = h(0.18 + hash(x, 4) * 0.32), dy = h(0.4 + hash(x, 5) * 1.3);
                     gr.ellipse(x, y + dy, r, r * 0.5).fill(pen.fill(0xb9ae88, 0.85)).stroke(pen.line(0x7d7356, 1.6, 0.7));
-                    gr.ellipse(x - r * 0.15, y + dy - r * 0.12, r * 0.7, r * 0.28).fill({ color: 0x8f855f, alpha: 0.45 });
+                    const cy = y + dy;
+                    // A cool inner wall, pale raised lip and chips of stone. Keep the
+                    // fragments below the playable edge so the hoof line stays clear.
+                    gr.ellipse(x - r * 0.15, cy - r * 0.08, r * 0.78, r * 0.34).fill(pen.hatch(0x70677b, 0.62));
+                    gr.moveTo(x - r, cy).bezierCurveTo(x - r, cy - r * 0.61, x + r * 0.66, cy - r * 0.75, x + r, cy - 3)
+                        .stroke(pen.line(0xfff6cf, 5, 0.85));
+                    gr.moveTo(x - r * 0.5, cy + r * 0.39).quadraticCurveTo(x + r * 0.58, cy + r * 0.74, x + r, cy)
+                        .stroke(pen.line(0x7d6e65, 4, 0.53));
+                    for (let i = 0; i < 7; i++) {
+                        const a = hash(x, 97 + i) * Math.PI, d = r * (1.25 + 0.88 * hash(x, 115 + i));
+                        const px = x + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.6;
+                        const size = 2 + hash(x, i) * 6;
+                        gr.ellipse(px + size, py, size * 2.4, size * 0.6).fill({ color: 0x675768, alpha: 0.24 });
+                        gr.poly([px - size, py, px - 2, py - size, px + size, py - 1]).fill({ color: 0xfff4ce, alpha: 0.86 });
+                    }
                 }
                 // small craters right on the surface line
                 for (let x = x0 + h(0.6); x < x1 - h(0.6); x += h(2.4) + hash(x, 8) * h(3)) {
@@ -1103,14 +1118,12 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             home: F.has('lights_home') || (V.homeCount !== null),
             lit: V.homeCount !== null ? (i) => (i < V.homeCount ? 1 : 0) : null,
             gold: F.has('gold'), goldUpTo: V.goldUpTo ?? undefined,
-            constellation: F.has('constellation'), linesK: V.linesK,
+            constellation: F.has('constellation'), traceRect: V.traceRect,
+            finale: !!G.camHint?.finale, rise: V.skyRise ? ease(V.skyRise.u) : 0,
             milky: F.has('ride_done') || F.has('ended') ? 1 : 0,
-            extraStars: V.extraStars + (F.has('s:suddStar') ? 1 : 0),
+            extraStars: F.has('s:suddStar') ? 1 : 0,
             showAlva: S.id !== 'sudd' || !inWhite(cam.x)
         });
-        if (V.homeCount !== null && !F.has('lights_home')) sky.slots.forEach((sl, i) => { sl.hole.visible = i >= V.homeCount; sl.star.view.visible = i < V.homeCount; sl.gold.view.visible = false; });
-        if (V.numbers && F.has('constellation')) V.numbers = false;
-        if (V.numbers) showNumbers(W, H); else if (S.numbers) S.numbers.visible = false;
         // the far things in each sky: the magic forest's page, Ringo, the Moon
         skyThings(dt, t, W, H, rm, F, found, groundSy);
 
@@ -1508,7 +1521,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             if (mood === 'sad') { mood = 'morning'; eyes = eyes || 'low'; }
             if (mood === 'dark') { mood = 'asleep'; eyes = 'open'; }
             if (V.supernova > 0) mood = 'supernova';
-            A.nova.update(dt, { visible: true, x: nx, y: ny, facing: n.facing || 1, mood, lights: n.lights || 0, glow: n.glow || 0, beam: beamCarry ? 1 : (S.beamOn || 0), talking: G.speaker === 'nova', eyes, lookAt: n.lookAt, holding: V.holding ? 'box' : null }, t, { reducedMotion: rm });
+            A.nova.update(dt, { visible: true, x: nx, y: ny, facing: n.facing || 1, mood, lights: V.homeCount === null ? n.lights || 0 : 10 - V.homeCount, glow: n.glow || 0, beam: beamCarry ? 1 : (S.beamOn || 0), talking: G.speaker === 'nova', eyes, lookAt: n.lookAt, holding: V.holding ? 'box' : null }, t, { reducedMotion: rm });
             const ll = A.nova.lampLight();
             A.lamp.visible = ll.strength > 0.3 && S.def.sky !== 'white';
             if (A.lamp.visible) { A.lamp.position.set(nx, ny - h(0.62)); A.lamp.tint = ll.color; A.lamp.alpha = ll.strength * (S.id === 'mane' && F.has('moon_bitten') && !F.has('moon_whole') ? 0.75 : 0.32); A.lamp.width = A.lamp.height = h(2.4 + ll.strength * 1.6); }
@@ -1524,6 +1537,14 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             const zk = s.riding || S.id !== 'sudd' ? 1 : clamp(0.28 / (cam.zoom || 0.3), 1, 2.2);
             A.sudd.update(dt, { visible: true, x: sx, y: sy, facing, pose, size: (s.size ?? 0.8) * zk, eyes: !!s.eyes || F.has('ended'), goldStar: !!s.goldStar || F.has('ended'), talking: G.speaker === 'sudd' }, t, { reducedMotion: rm });
         } else A.sudd.view.visible = false;
+        // Klo sets his telescope beside him, pointing up at the picture they just drew.
+        if (G.camHint?.finale && (V.gift > 0 || F.has('telescope')) && k && n) {
+            if (!S.scope) { S.scope = telescope(PIXI, pen); L.actors.addChild(S.scope); }
+            const u = F.has('telescope') ? 1 : V.gift;
+            const x = k.x + p.facing * h(0.44);
+            S.scope.position.set(lerp(n.x, x, u), lerp(n.y - h(0.94), groundBelow(x, k.y) ?? k.y, u) - Math.sin(Math.PI * u) * h(0.4));
+            S.scope.scale.set(p.facing * 0.97, 0.97);
+        } else if (S.scope) S.scope.visible = false;
         // the speech bubble over whoever "Prata" would talk to
         const c = G.context, who = c?.id?.startsWith('talk-') && !G.speaker ? c.who : null, a = who ? act[who] : null;
         const on = !!a && a.scene === S.id && a.visible !== false;
@@ -1742,26 +1763,21 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             const vw0 = W / zoom;
             if (Math.abs(snap.x - tx) < vw0 / 2 + h(1.5) && vw0 > h(3)) tx = clamp(tx, snap.x + h(0.9) - vw0 / 2, snap.x - h(0.9) + vw0 / 2);
         }
+        // The group and the constellation need separate bands of sky. Hold this
+        // composition across speaker changes and lower the horizon for the drawing.
+        if (hint?.finale) {
+            const rise = V.skyRise ? ease(V.skyRise.u) : 0;
+            zoom = Math.min(H / h(6.6), W / h(6)) * (1 - 0.42 * rise);
+            tx = snap.x - snap.facing * h(0.52);
+            const feet = V.traceRect ? 1.03 : lerp(portrait ? 0.73 : H < 520 ? 0.635 : 0.71, 0.84, rise);
+            ty = snap.y - (feet - 0.5) * H / zoom;
+        }
         const vw = W / zoom, vh = H / zoom;
         tx = vw >= b.x1 - b.x0 ? (b.x0 + b.x1) / 2 : clamp(tx, b.x0 + vw / 2, b.x1 - vw / 2);
         ty = vh >= b.y1 - b.y0 ? (b.y0 + b.y1) / 2 : clamp(ty, b.y0 + vh / 2, b.y1 - vh / 2);
         if (cam.snap) { cam.x = tx; cam.y = ty; cam.zoom = zoom; cam.snap = false; return; }
         const k = 1 - Math.exp(-(G.lessMotion ? 3 : 4.5) * dt);
         cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, k * 0.85); cam.zoom = lerp(cam.zoom, zoom, 1 - Math.exp(-2.5 * dt));
-    }
-
-    // --- numbers by the ten dots while the constellation is drawn ---------------------------------------------------------
-    function showNumbers(W, H) {
-        if (!S.numbers) {
-            S.numbers = new RAW.Container(); pictureLayer.addChild(S.numbers);
-            for (let i = 0; i < 10; i++) {
-                const tx = new RAW.Text({ text: String(i + 1), style: { fontFamily: 'Patrick Hand, Comic Sans MS, cursive', fontSize: 26, fill: 0xfff0b0, stroke: { color: 0x1a1a30, width: 4 } } });
-                tx.anchor.set(0.5); S.numbers.addChild(tx);
-            }
-        }
-        S.numbers.visible = true;
-        const pos = sky.alvaScreen(W, H, Math.max(V.alvaFocus, V.vista), vistaDx(W, H), tallLook(W, H));
-        S.numbers.children.forEach((tx, i) => { tx.position.set(pos[i].x + 26, pos[i].y - 24); tx.style.fontSize = Math.max(18, Math.min(30, Math.min(W, H) * 0.04)); });
     }
 
     // --- a star-light picked up flies into Nova's kupa in the corner -------------------------------------------------------
@@ -1804,8 +1820,9 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
         const rm = !!G.lessMotion, F = G.flags, p = G.player;
         switch (name) {
             case 'focus':
-                if (!data) { G.camHint = null; return; }
-                G.camHint = { x: data.x, y: data.y, zoom: data.zoom || 1, peak: !!data.peak, fit: data.fit || null, portraitFit: data.portraitFit || null };
+                if (!data) { G.camHint = null; V.gift = 0; V.alvaFocusOn = false; return; }
+                if (data.finale) V.alvaFocusOn = true;
+                G.camHint = { x: data.x, y: data.y, zoom: data.zoom || 1, peak: !!data.peak, fit: data.fit || null, portraitFit: data.portraitFit || null, finale: !!data.finale };
                 await waitGame(rm ? 0.3 : 0.9);
                 if (data.hold) await waitGame(data.hold);
                 return;
@@ -1981,17 +1998,25 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             case 'lightsHome': {
                 // the ten lights fly from under Nova's dome to their marks
                 V.homeCount = 0;
-                const n = G.actors.nova, W = app.screen.width, H = app.screen.height;
+                const n = G.actors.nova;
                 V.alvaFocusOn = true;
                 await waitGame(rm ? 0.3 : 1.0);
                 for (let i = 0; i < 10; i++) {
-                    const pos = sky.alvaScreen(W, H, V.alvaFocus)[i];
-                    const from = n ? { x: world.position.x + n.x * cam.zoom, y: world.position.y + (n.y - h(0.9)) * cam.zoom } : { x: W / 2, y: H / 2 };
-                    const sl = createStarLight(PIXI, pen); overlay.addChild(sl.view);
-                    await animate(rm ? 0.2 : 0.5, (u) => { const e = ease(u); sl.view.position.set(lerp(from.x, pos.x, e), lerp(from.y, pos.y, e) - Math.sin(u * Math.PI) * 60); sl.view.scale.set(lerp(0.6, 1.2, e)); sl.update(1 / 60, G.time, { k: 1.2 }); });
-                    sl.destroy();
+                    if (rm) await waitGame(0.2);
+                    else {
+                        const sl = createStarLight(PIXI, pen);
+                        overlay.addChild(sl.view);
+                        await animate(0.52, u => {
+                            // Read the current transforms even if the screen turns during the flight.
+                            const e = ease(u), pos = sky.slots[i].c.getGlobalPosition();
+                            const from = toScreen(n.x, n.y - h(0.9));
+                            sl.view.position.set(lerp(from.x, pos.x, e), lerp(from.y, pos.y, e) - Math.sin(u * Math.PI) * 46);
+                            sl.view.scale.set(lerp(0.5, 0.9, e));
+                            sl.update(1 / 60, G.time, { k: 1.2 });
+                        });
+                        sl.destroy();
+                    }
                     V.homeCount = i + 1;
-                    if (G.actors.nova) G.actors.nova.lights = 9 - i;
                 }
                 await waitGame(0.4);
                 V.homeCount = null;
@@ -1999,10 +2024,21 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
             }
             case 'gold': {
                 V.goldUpTo = 0;
-                for (let i = 0; i < 10; i++) { V.goldUpTo = i + 1; flash = 0.06; await waitGame(rm ? 0.1 : 0.22); }
+                for (let i = 0; i < 10; i++) { V.goldUpTo = i + 1; await waitGame(rm ? 0.1 : 0.22); }
                 V.goldUpTo = null;
                 return;
             }
+            case 'giveTelescope':
+                if (rm) V.gift = 1;
+                else await animate(1.15, u => { V.gift = ease(u); });
+                return;
+            case 'drawn':
+                if (data.kind === 'constellation') {
+                    V.traceRect = null;
+                    cam.snap = rm;
+                    await waitGame(rm ? 0.05 : 0.55);
+                }
+                return;
             case 'supernova': { V.supernova = 1; flash = 0.3; for (let k = 0; k < 3; k++) { const n = G.actors.nova; if (n) emit('star', n.x, n.y - h(0.9), 12, { speed: 240, gravity: 0, life: 1.2, tint: 0xffe08a }); await waitGame(0.35); } await waitGame(0.6); V.supernova = 0; return; }
             case 'finishedSky': {
                 // big picture 7: the camera rises slowly from Nova's crater until all of it is in view, and holds
@@ -2010,7 +2046,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                 V.skyRise = { u: 0 };
                 await animate(3.2, (u) => { V.skyRise.u = u; });
                 await waitGame(rm ? 0.5 : 1.6);
-                V.skyRise = null; V.alvaFocusOn = false;
+                V.skyRise = null;
                 return;
             }
             case 'earthrise': { await animate(3.0, (u) => { V.earthrise = Math.sin(u * Math.PI); }); V.earthrise = 0; return; }
@@ -2018,7 +2054,6 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
                 const s = G.actors.sudd;
                 if (s) emit('star', s.x, s.y - h(0.3), 10, { speed: 260, gravity: -80, life: 1.4, angle: -Math.PI / 2, cone: 0.4 });
                 await waitGame(1.0);
-                V.extraStars++;
                 return;
             }
             case 'bearSnore': { V.snore = 8; return; }
@@ -2098,32 +2133,36 @@ export function createView(PIXI, app, { assets, G, heroFactory, lightTarget = nu
 
     // --- the drawing guides for Alva's and Mira's pencils (screen pixels) ------------------------------------------------
     function toScreen(x, y) { return { x: world.position.x + x * cam.zoom, y: world.position.y + y * cam.zoom }; }
-    function drawGuide(kind) {
+    function drawGuide(kind, area) {
         const W = app.screen.width, H = app.screen.height;
+        const { top, bottom } = area || { top: 118, bottom: H - 60 };
+        const safeY = (y, r) => clamp(y, top + r + 19, bottom - r - 19);
         if (kind === 'fin' && S?.rocket) {
             // the crooked fin, as Mira drew it (ROCKET.finL in the rocket's own units), over the rocket and big enough for
             // a child's finger (at play zoom the real fin is only a few dozen pixels)
             const fin = [[-52, -60], [-50, -128], [-74, -96], [-110, -40], [-112, -6], [-96, 0], [-70, -30], [-52, -60]];
             const g0 = S.rocket.view.toGlobal({ x: -80, y: -64 });
-            const k = clamp(Math.min(W, H) * 0.34, 130, 300) / 128;
-            const cx = clamp(g0.x, 62 * k + 16, W - 62 * k - 16), cy = clamp(g0.y, 70 * k + 90, H - 70 * k - 90);
+            const k = Math.min(clamp(Math.min(W, H) * 0.34, 130, 300) / 128, Math.max(0.5, (bottom - top - 38) / 128));
+            const cx = clamp(g0.x, 62 * k + 16, W - 62 * k - 16), cy = safeY(g0.y, 64 * k);
             const pts = fin.map(([x, y]) => [cx + (x + 80) * k, cy + (y + 64) * k]);
             return { anchors: pts, guide: pts };
         }
         if (kind === 'star') {
             const l = G.scenes.sudd.lights[0];
             const c = toScreen(l.x, l.y);
-            const R = Math.max(44, Math.min(W, H) * 0.13);
-            const cx = clamp(c.x, R + 20, W - R - 20), cy = clamp(c.y, R + 120, H - R - 120);
+            const R = Math.min(Math.max(44, Math.min(W, H) * 0.15), Math.max(30, (bottom - top - 40) / 2.4));
+            const cx = clamp(c.x, R * 1.2 + 20, W - R * 1.2 - 20), cy = safeY(c.y, R * 1.2);
             const pts = starPoints(R, 0.44, { seed: 20, crooked: 1 }).map(([x, y]) => [cx + x, cy + y]);
             return { anchors: [...pts, pts[0]], guide: [...pts, pts[0]] };
         }
         if (kind === 'constellation') {
-            V.numbers = true;
-            // the finished sky's layout, at once, so the dots to trace are exactly where the stars shine
-            V.alvaFocusOn = true; V.alvaFocus = 1;
-            const pos = sky.alvaScreen(W, H, 1);
-            return { anchors: pos.map(q => [q.x, q.y]), numbers: true };
+            // The drawing layer owns the numbers. Place the actual stars under those same dots.
+            if (area) {
+                V.traceRect = tracingRect(W, area);
+                V.alvaFocus = 1;
+                cam.snap = true;
+            }
+            return { anchors: starPositions(V.traceRect || tracingRect(W, { top, bottom })), numbers: true };
         }
         return null;
     }

@@ -22,6 +22,8 @@
  * Alva and Mira are heard, never seen: their pencils (and Alva's brush) are. Everything is drawn in code.
  */
 import { pencilStyle, pencilPixi } from '../../src/pencil-style.mjs';
+import { starHorse, starPositions, NECK, telescope } from './star-picture.mjs';
+import { createTukan, createHatchling } from '../adventure-2/characters.mjs';
 import { createKlo } from '../../src/klo.mjs';
 import { simplifyStroke } from '../../src/drawing-geometry.mjs';
 import * as C3 from './characters.mjs';
@@ -126,8 +128,9 @@ const GOING = [3, 7, 0, 8, 5, 1, 9, 2, 6];
 // the stars that are not Alva's: small neat crosses, the "straight" ones that stay
 const PLAIN = [[60, 60], [200, 196], [330, 40], [520, 150], [590, 56], [720, 52], [860, 60], [968, 250], [412, 248],
     [96, 290], [520, 300], [700, 210], [880, 360], [236, 380], [960, 420], [560, 470], [380, 420], [120, 430]];
-// the constellation Sköldhästen, in gold (the epilogue's sky): a horse's head and legs in front, a shell behind
-const CONSTELLATION = [[300, 150], [338, 112], [372, 128], [392, 176], [446, 168], [508, 150], [560, 178], [548, 236], [470, 244], [396, 238]];
+// The very same ten dots that the player connected in Nova's crater.
+const PAGE_SKY = { x: 138, y: 58, w: 515, h: 360.5 };
+const CONSTELLATION = starPositions(PAGE_SKY);
 const MOON = { x: 790, y: 300, r: 72 };
 const HILL = { x: 210, y: 516 }; // Utsiktskullen's top, where the rocket stands
 const SKY_FLOOR = 540;
@@ -185,12 +188,14 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         desk.width = W; desk.height = H;
         deskShade.clear().rect(0, 0, W, H).fill({ color: 0x1d1a2c, alpha: 0.32 });
         const portrait = H > W * 1.15;
-        // the epilogue's window stands beside the page on a wide screen (under it on a phone held upright)
+        // At the end keep the whole sheet in view. On a phone the window hangs above
+        // it, leaving the space below for the pencils, case, eraser and speech card.
+        const uprightEnd = portrait && mode === 'epilogue';
         const winW = mode === 'epilogue' && !portrait ? Math.min(W * 0.24, 320) : 0;
         let pw = Math.min(W * 0.94, (H * (portrait ? 0.5 : 0.78)) * (PAGE_W / PAGE_H));
         if (winW) pw = Math.min(pw, W - winW - 70);
-        // upright: as tall as 42 % of the screen if that is larger (at most one and a half screens wide)
-        if (portrait) pw = Math.max(pw, Math.min(H * 0.46 * PAGE_W / PAGE_H, W * 1.6));
+        // The opening follows individual drawings as the pencil travels.
+        if (portrait && !uprightEnd) pw = Math.max(pw, Math.min(H * 0.46 * PAGE_W / PAGE_H, W * 1.6));
         focus.crop = pw > W * 0.95;
         pageScale = pw / PAGE_W;
         const ph = pw * PAGE_H / PAGE_W;
@@ -198,10 +203,15 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         pageX = winW ? Math.max(16, (W - pw - winW - 30) / 2) : (W - pw) / 2;
         if (focus.crop) pageX = cropX(W, pw);
         pageY = portrait ? Math.max(H * 0.1, (H - 160 - ph) / 2 + 40) : Math.max(10, (H * 0.78 - ph) / 2);
+        if (uprightEnd) pageY = Math.max(108, Math.min(H * 0.37, H - ph - 198));
         page.position.set(pageX + zoom.ox, pageY + zoom.oy); page.scale.set(pageScale * zoom.s);
         pencils.scale.set(Math.min(1, W / 1400) * 0.7);
         pencils.position.set(W * 0.12, H - 60);
-        pencils.visible = !portrait;
+        if (uprightEnd) {
+            pencils.scale.set(W / 1500);
+            pencils.position.set(W * 0.24, pageY + ph + 42);
+        }
+        pencils.visible = !portrait || uprightEnd;
         layoutWindow(W, H, portrait, pw, ph, winW);
         placeEraser();
         layoutDirty = false;
@@ -213,8 +223,8 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         const W = app.screen.width, H = app.screen.height, pw = PAGE_W * pageScale, ph = PAGE_H * pageScale;
         const right = W - (pageX + pw), below = H - (pageY + ph);
         let sx, sy;
-        // beside the page on a wide screen; under it, on the left, on a phone held upright (the window is on the right)
-        if (right > 110) { sx = pageX + pw + right * 0.5; sy = pageY + ph * 0.82; }
+        if (mode === 'epilogue' && H > W * 1.15) { sx = W * 0.79; sy = pageY + ph + 40; }
+        else if (right > 110) { sx = pageX + pw + right * 0.5; sy = pageY + ph * 0.82; }
         else if (below > 200) { sx = W * 0.34; sy = pageY + ph + 40; }
         else { sx = Math.min(W - 60, pageX + pw * 0.9); sy = pageY + ph * 0.93; }
         return { x: (sx - pageX) / pageScale, y: (sy - pageY) / pageScale };
@@ -416,16 +426,17 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         // the constellation (the epilogue): the ten lights in gold, joined dot to dot
         const constel = new PIXI.Container(); sky.addChild(constel);
         if (epilogue) {
+            const horse = starHorse(PIXI, pen);
+            horse.position.set(PAGE_SKY.x, PAGE_SKY.y); horse.scale.set(PAGE_SKY.w / 1000);
+            constel.addChild(horse);
             const lines = new PIXI.Graphics();
             for (let i = 0; i < CONSTELLATION.length - 1; i++) lines.moveTo(...CONSTELLATION[i]).lineTo(...CONSTELLATION[i + 1]);
-            lines.moveTo(...CONSTELLATION.at(-1)).lineTo(...CONSTELLATION[3]);
-            // two little hooves under the front, and two under the shell
-            lines.moveTo(...CONSTELLATION[3]).lineTo(388, 236).moveTo(...CONSTELLATION[4]).lineTo(452, 236);
-            lines.stroke(pen.line(0xf2cd60, 2.6, 0.75));
+            lines.moveTo(...CONSTELLATION.at(-1)).lineTo(...CONSTELLATION[NECK]);
+            lines.stroke(pen.line(0xffda73, 2.4, 0.6));
             constel.addChild(lines);
             for (const [i, [x, y]] of CONSTELLATION.entries()) {
                 const halo = new RAW.Sprite(glowTexture()); halo.anchor.set(0.5); halo.scale.set(1.2); halo.tint = 0xffd75a; halo.alpha = 0.45;
-                const s = alvaStar({ seed: i + 1, crooked: 1, gold: true, size: 13, glow: false }); s.view.addChildAt(halo, 0); s.view.position.set(x, y); constel.addChild(s.view);
+                const s = alvaStar({ seed: 20 + i, crooked: 1, gold: true, size: 15, glow: false }); s.view.addChildAt(halo, 0); s.view.position.set(x, y); constel.addChild(s.view);
             }
         }
         // the forest and the hill
@@ -561,7 +572,7 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
 
     // --- the window (the epilogue): the real night outside, where one constellation has hooves --------------------
     const WIN = { w: 300, h: 230 };
-    const winStars = [], winHorse = new PIXI.Graphics();
+    const winStars = [], winHorse = new PIXI.Container();
     {
         const frame = new PIXI.Graphics();
         frame.rect(-12, -12, WIN.w + 24, WIN.h + 24).fill(pen.fill(0xb48a5c)).stroke(pen.line(0x5b3c22, 2.4));
@@ -575,26 +586,38 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         for (const [x, y] of [[60, 40], [112, 70], [200, 34], [250, 92], [40, 120], [150, 130]]) {
             const s = new PIXI.Graphics(); s.moveTo(-5, 0).lineTo(5, 0).moveTo(0, -5).lineTo(0, 5).stroke(pen.line(0xfff6d0, 1.6)); s.position.set(x, y); s.alpha = 0; windowBox.addChild(s); winStars.push(s);
         }
-        // the constellation with hooves (Sköldhästen, in the real sky)
-        const C = CONSTELLATION.map(([x, y]) => [86 + (x - 300) * 0.42, 70 + (y - 112) * 0.42]);
-        for (let i = 0; i < C.length - 1; i++) winHorse.moveTo(...C[i]).lineTo(...C[i + 1]);
-        winHorse.moveTo(...C.at(-1)).lineTo(...C[3]);
-        winHorse.moveTo(...C[3]).lineTo(C[3][0] - 3, C[3][1] + 26).moveTo(...C[4]).lineTo(C[4][0] + 1, C[4][1] + 28);
-        winHorse.stroke(pen.line(0xf6dc86, 1.8, 0.75));
-        for (const [x, y] of C) winHorse.circle(x, y, 2.6).fill({ color: 0xfff1b0 });
+        // A single pane above the rooftops so that no frame cuts through the last drawing.
+        const C = starPositions({ x: 24, y: 12, w: 252, h: 176.4 });
+        const horse = starHorse(PIXI, pen, { fine: true });
+        horse.position.set(24, 12); horse.scale.set(0.252);
+        const lines = new PIXI.Graphics();
+        lines.moveTo(...C[0]);
+        for (const point of C.slice(1)) lines.lineTo(...point);
+        lines.lineTo(...C[NECK]).stroke(pen.line(0xffdb79, 1.4, 0.6));
+        for (const [x, y] of C) {
+            lines.circle(x, y, 10).fill({ color: 0xffc457, alpha: 0.2 });
+            lines.circle(x, y, 4.1).fill({ color: 0xffe6a3 });
+            lines.circle(x, y, 2.2).fill({ color: 0xffffff });
+        }
+        winHorse.addChild(horse, lines);
         winHorse.alpha = 0; windowBox.addChild(winHorse);
-        // the window's cross bars and curtains
         const bars = new PIXI.Graphics();
-        bars.rect(WIN.w / 2 - 5, 0, 10, WIN.h).fill(pen.fill(0xb48a5c)).rect(0, WIN.h / 2 - 5, WIN.w, 10).fill(pen.fill(0xb48a5c));
+        for (const [x, y, h] of [[43, 216, 72], [66, 227, 62], [242, 207, 55], [263, 225, 85]]) {
+            for (let j = 0; j < 3; j++) {
+                const b = y - h * j / 5, w = h * (0.32 - j * 0.065);
+                bars.poly([x - w, b, x, b - h * 0.5, x + w, b]).fill(pen.fill(0x0b1126));
+            }
+        }
+        bars.rect(-13, WIN.h, WIN.w + 26, 13).fill(pen.fill(0xe2b27a)).stroke(pen.line(0x603e29, 2));
         bars.moveTo(-14, -14).quadraticCurveTo(30, 60, 8, WIN.h + 14).lineTo(-30, WIN.h + 14).lineTo(-30, -14).closePath().fill(pen.hatch(0xc0675a, 0.95)).stroke(pen.line(0x7a3a30, 1.6));
         bars.moveTo(WIN.w + 14, -14).quadraticCurveTo(WIN.w - 30, 60, WIN.w - 8, WIN.h + 14).lineTo(WIN.w + 30, WIN.h + 14).lineTo(WIN.w + 30, -14).closePath().fill(pen.hatch(0xc0675a, 0.95)).stroke(pen.line(0x7a3a30, 1.6));
         windowBox.addChild(bars);
     }
     function layoutWindow(W, H, portrait, pw, ph, winW) {
         if (portrait) {
-            const k = Math.max(0.3, Math.min(W * 0.5 / WIN.w, (H - (pageY + ph) - 170) / WIN.h, 1.2));
+            const k = Math.max(0.25, Math.min(W * 0.72 / (WIN.w + 40), (pageY - 76) / (WIN.h + 32), 1.5));
             windowBox.scale.set(k);
-            windowBox.position.set(W - WIN.w * k - 16, pageY + ph + 22);
+            windowBox.position.set((W - WIN.w * k) / 2, pageY - 22 - (WIN.h + 14) * k);
         } else {
             const k = Math.max(0.3, Math.min((winW || W * 0.22) / (WIN.w + 40), H * 0.45 / WIN.h));
             windowBox.scale.set(k);
@@ -857,6 +880,17 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
             const klo = createKlo(PIXI, { texture: T }); klo.container.scale.set(0.42); D.actors.addChild(klo.container);
             D.kloRig = klo; D.kloActor = { visible: true, x: HILL.x + 108, y: HILL.y + 13, facing: -1, vx: 0, distance: 0, pose: 'happy' };
         } catch (err) { console.warn('Sköldhästen: table Klo', err); }
+        // Klo kept his promise at launch. He brought the telescope home to
+        // Tukankrabban and Lilla Klo, the two we saw together in the storm.
+        const scope = telescope(PIXI, pen);
+        scope.position.set(365, 553); scope.scale.set(0.48);
+        const tukan = createTukan(PIXI, pen);
+        tukan.view.scale.set(0.55);
+        tukan.update(0, { visible: true, x: 436, y: 598, facing: -1, pose: 'happy', vx: 0, distance: 0, lookAt: 318 }, 0, { reducedMotion: true });
+        const little = createHatchling(PIXI, pen);
+        little.view.position.set(392, 572); little.view.scale.set(1.15);
+        little.update(0, 0, { facing: -1, reducedMotion: true });
+        D.actors.addChild(scope, tukan.view, little.view);
         audio?.setArea?.('table');
         await tween(1.0, u => { veilAlpha = 1 - ease(u); });
         veilAlpha = 0;
@@ -874,6 +908,7 @@ export function createTable({ PIXI, app, assets, ui, audio, G, heroFactory }) {
         await intoCase();
         await speak(line('whyGrumpy'), line('breakfast'));
         // outside the window the stars come on, and one of the constellations has hooves
+        look(PAGE_SKY.x + PAGE_SKY.w / 2);
         const winTold = cap('window', 3600);
         await tween(2.4, u => {
             winStars.forEach((s, i) => { const v = clamp(u * 2 - i * 0.18, 0, 1); s.alpha = v; s._on = v >= 1; });

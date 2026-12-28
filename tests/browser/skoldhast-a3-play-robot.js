@@ -27,8 +27,15 @@ window.__installRobot = async function (opts = {}) {
     wrap(ui, 'think', 'think'); wrap(ui, 'toast', 'toast'); wrap(ui, 'caption', 'caption'); wrap(ui, 'remark', 'remark');
     const origDraw = ui.draw;
     ui.draw = function (o) {
-        const geo = o.getGeometry?.() || {};
-        P.draw = { guided: !!(o.anchors || geo.anchors)?.length, anchors: o.anchors || geo.anchors || null, bounds: o.bounds || geo.bounds || null, prompt: o.prompt, numbers: !!o.numbers };
+        const drawing = P.draw = { guided: !!o.anchors?.length, anchors: o.anchors, bounds: o.bounds, prompt: o.prompt, numbers: !!o.numbers };
+        // Use the actual geometry after the toolbar is measured, including on rotation.
+        const geometry = o.getGeometry;
+        if (geometry) o = { ...o, getGeometry(area) {
+            const geo = geometry(area);
+            if (geo?.anchors) { drawing.anchors = geo.anchors; drawing.guided = true; }
+            if (geo?.bounds) drawing.bounds = geo.bounds;
+            return geo;
+        } };
         events.push({ kind: 'draw', t: G.time, text: o.prompt });
         return origDraw.call(this, o).finally(() => { P.draw = null; });
     };

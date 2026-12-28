@@ -664,6 +664,7 @@ export function createGame({ host = document.body, assetBase = './skoldhast/', r
             const snap = snapshot(G.player, companion.suspended() ? 1 : acc / STEP, G.terrain, G.time);
             view.render(snap, dt);
             ui.setContext(G.context?.label, G.player.hidden, settings.holdToHide);
+            ui.root.classList.toggle('sk-farewell', G.sceneId === 'land' && G.flags.has('final_run'));
             // Without on-screen buttons, a small note by the horse names the key
             // for the action that is possible right now (and nothing otherwise).
             const promptable = inputDevice !== 'touch' && G.context?.label && !G.player.hidden && !G.busy && !G.vista

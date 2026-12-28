@@ -100,10 +100,14 @@ for (const [sizeName, viewport] of sizes) {
         // up the hill to where it begins, below Suddet at the Moon's rim
         await dbg(p, () => { const G = window.__skoldhast3.debug.G; G.goto('sudd', { x: 70 * 200, y: -1.4 * 200, facing: 1 }); });
         // the scene plays by itself: through the bites to the outline rubbed out (lines advance at once)
-        for (let i = 0; i < 240; i++) {
-            const st = await dbg(p, () => { const d = window.__skoldhast3.debug; if (d.ui.dialogueOpen()) d.ui.advance(); return { gone: d.G.flags.has('outline_gone'), busy: d.G.busy, bites: d.G.moon?.bites }; });
+        // The simulation caps its frame step. On software WebGL a minute of wall time
+        // can be just a few seconds in-game. Bound both clocks and still require the flag.
+        const start = await dbg(p, () => window.__skoldhast3.debug.G.time);
+        const limit = Date.now() + 240000;
+        for (let i = 0; Date.now() < limit; i++) {
+            const st = await dbg(p, () => { const d = window.__skoldhast3.debug; if (d.ui.dialogueOpen()) d.ui.advance(); return { gone: d.G.flags.has('outline_gone'), busy: d.G.busy, bites: d.G.moon?.bites, time: d.G.time }; });
             if (st.bites === 3 && i % 10 === 0) await shot(p, `${sizeName}-climax-${i}`);
-            if (st.gone && !st.busy) break;
+            if ((st.gone && !st.busy) || st.time - start > 60 || p.errors.length) break;
             await p.waitForTimeout(250);
         }
         await shot(p, `${sizeName}-climax-outline-gone`);
@@ -122,6 +126,44 @@ for (const [sizeName, viewport] of sizes) {
         assert.deepEqual(p.errors, []);
     });
 }
+
+await check('the last drawing keeps the dots through rotation and a real pointer trace', async () => {
+    const flags = [...AFTER_MOON, ...LIGHTS, 'b:firstLight', 'rocket_gone', 'self_drawn', 'tenth_drawn', 'ride',
+        'ride_done', 'caught', 'moon_whole', 'b:rimHeals', 'lights_home', 'gold'];
+    const p = await page({ width: 667, height: 375 }, profile(flags, 'home'));
+    await cont(p);
+    await p.waitForFunction(() => {
+        const d = window.__skoldhast3.debug;
+        if (d.ui.dialogueOpen()) d.ui.advance();
+        return document.querySelector('.sk-draw.on');
+    }, null, { timeout: 90000 });
+    let count = 0;
+    for (const [width, height, end] of [[667, 375, 2], [390, 844, 5], [1440, 900, 7], [844, 390, 10]]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForFunction(w => window.__skoldhast3.debug.app.screen.width === w, width);
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const { anchors, top, bottom, reached } = await dbg(p, () => {
+            const box = name => document.querySelector('.sk-draw.on .sk-draw-' + name).getBoundingClientRect();
+            const { anchors } = window.__skoldhast3.debug.view.drawGuide('constellation');
+            return { anchors, top: box('toolbar').bottom, bottom: box('actions').top,
+                reached: Number(document.querySelector('.sk-draw.on .sk-draw-progress').getAttribute('aria-valuenow')) };
+        });
+        assert.equal(reached, count, 'points already traced stay green');
+        assert.equal(anchors.length, 10);
+        for (const [x, y] of anchors) assert.ok(x > 15 && x < width - 15 && y > top + 15 && y < bottom - 15,
+            'the whole dot is reachable at ' + [width, height, x, y, top, bottom]);
+        await shot(p, 'trace-' + width);
+        await p.mouse.move(...anchors[count]);
+        await p.mouse.down();
+        for (const pt of anchors.slice(count + 1, end)) await p.mouse.move(...pt);
+        await p.mouse.up();
+        count = end;
+    }
+    await p.waitForFunction(() => window.__skoldhast3.debug.G.has('constellation'), null, { timeout: 45000 });
+    await p.waitForSelector('.sk-dialogue.on');
+    await shot(p, 'trace-complete');
+    assert.deepEqual(p.errors, []);
+});
 
 await browser.close();
 server.close();

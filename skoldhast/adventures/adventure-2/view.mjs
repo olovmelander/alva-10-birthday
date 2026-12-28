@@ -20,6 +20,7 @@ import { createWaterLight } from '../../src/scenery.mjs';
 import { createKlo } from '../../src/klo.mjs';
 import { createTukan, createMagpie, createBeetle, createBall, createCloud, createEgg, createHatchling, createCoin, createNest, createHearts, PAL, INK } from './characters.mjs';
 import { eggState, ballPose, glitterPose } from './puzzles.mjs';
+import { ALVA_STARS, starPoints } from './moon.mjs';
 import { EGG_TOTAL } from './content/world.mjs';
 
 const h = (v) => v * HL;
@@ -101,7 +102,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         // flat yellow crosses, 5 November)
         alvaStar: texFrom(g => {
             for (let i = 5; i >= 1; i--) g.circle(0, 0, 6 + i * 3.2).fill({ color: 0xfff1b0, alpha: 0.06 });
-            const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 4.6 : 11; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+            const pts = starPoints(0, 0, 11).flat();
             g.poly(pts).fill({ color: 0xffe9a0 }).stroke({ width: 1.4, color: 0x8a6a2a, alpha: 0.85 });
             g.circle(-1.5, -2, 1.6).fill({ color: 0xffffff, alpha: 0.9 });
         }, 44, 44),
@@ -164,7 +165,6 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
     const moonState = { shown: 0, target: 0, rise: 0 };
     // the stars Alva draws round Mira's moon
     const alvaStars = new RAW.Container(); alvaStars.visible = false; moonLayer.addChild(alvaStars);
-    const ALVA_STARS = [[-2.6, 0.3, 1.9], [-1.4, -0.9, 1.1], [1.5, -0.7, 1.3], [2.3, 0.6, 1.0], [-3.6, -0.6, 0.9], [0.4, 1.7, 0.8]];
     for (const [dx, dy, k] of ALVA_STARS) { const s = new RAW.Sprite(TX.alvaStar); s.anchor.set(0.5); s._d = [dx, dy, k]; alvaStars.addChild(s); }
     const starsState = { shown: 0 };
 
@@ -1748,6 +1748,24 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             glow.position.set(c.x, c.y - h(0.3) * c.size); glow.width = glow.height = h(1.5) * c.size;
             L.terrain.addChild(pool); L.back.addChild(glow);
             const o = hash(c.x, 205) * 6;
+            // Once the three plates ring, the taller clusters throw fans of
+            // refracted light onto the far wall, well behind the playable ledges.
+            if (c.size > 1) {
+                const fan = new RAW.Graphics();
+                fan.position.set(c.x, c.y - h(0.36));
+                for (let i = -2; i <= 2; i++) {
+                    const x = h(i * 0.66 + hash(c.x, 206 + i) * 0.4), y = -h(1.7 + hash(c.x, 211 + i) * 2.4);
+                    const w = 36 + hash(c.x, 216 + i) * 56;
+                    for (let j = 1; j <= 6; j++) {
+                        const u = 0.28 + j * 0.12;
+                        fan.poly([i * 13, 0, (x - w) * u, y * u, (x + w) * u, y * u])
+                            .fill({ color: i % 2 ? c.color : 0xb9edff, alpha: 0.045 });
+                    }
+                    fan.moveTo(i * 13, 0).lineTo(x * 0.56, y * 0.56).stroke({ width: 2, color: c.color, alpha: 0.23 });
+                }
+                L.back.addChildAt(fan, 0);
+                S.anim.push({ kind: 'crystalGlow', s: fan, base: 0.85, o });
+            }
             S.anim.push({ kind: 'crystalGlow', s: pool, base: 0.42, o });
             S.anim.push({ kind: 'crystalGlow', s: glow, base: 0.2, o: o + 0.8 });
         }
@@ -1780,11 +1798,37 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
                 }
             }
         }
+        // Folded blades and the rusty heads of reedmace frame the clearing.
+        // Leave the ten hatchlings and the landing spot at the nest unobstructed.
+        if (def.id === 'strand') {
+            const bank = ground.find(s => s.id === 'sand');
+            for (const [at, k, dir] of [[21.1, 0.84, 1], [22.9, 0.57, -1], [29.6, 0.64, 1], [31.9, 1, -1]]) {
+                const x = h(at), y = heightOn(bank.pts, x) + 3;
+                for (let i = -4; i <= 4; i++) {
+                    const dx = i * 31 * dir * k, dy = k * (125 + hash(at, i) * 55 - Math.abs(i) * 17);
+                    const bend = x + dx * 0.36, tip = y - dy;
+                    decoB.moveTo(x, y).quadraticCurveTo(bend, tip, x + dx, tip + 10)
+                        .quadraticCurveTo(bend + 8, tip + 28, x + 12 * dir, y)
+                        .fill(pen.fill(i % 2 ? 0x426e61 : 0x294e4d)).stroke(pen.line(0x163543, 1.8));
+                    decoB.moveTo(x, y).quadraticCurveTo(bend, tip + 12, x + dx, tip + 10)
+                        .stroke(pen.line(0xa6c296, 3.2, 0.75));
+                }
+                for (const [dx, dy] of [[-25, 211], [30, 180]]) {
+                    const a = x + dx * k * dir, b = y - dy * k;
+                    decoB.moveTo(x, y).quadraticCurveTo(x + 4, b + 52, a, b).stroke(pen.line(0x748f62, 5));
+                    decoB.moveTo(a, b).lineTo(a + dx * k * dir * 0.25, b - 42 * k).stroke(pen.line(0x824734, 17 * k));
+                    decoB.moveTo(a - 4, b - 10 * k).lineTo(a - 4 + dx * k * dir * 0.25, b - 39 * k).stroke(pen.line(0xffbb74, 4 * k));
+                }
+            }
+        }
         L.mid.addChildAt(decoB, 0); L.fore.addChild(decoF);
         // the forest behind the play: a far row and a near row of trees, each at its own place
         const trees = new PIXI.Graphics();
         const groundY = (x) => { const g2 = ground.find(q => x >= q.pts[0][0] && x <= q.pts.at(-1)[0]); return g2 ? heightOn(g2.pts, x) : null; };
         const skip = def.id === 'strand' ? [[h(86), h(97)], [h(33), h(58)], [h(1), h(7)]] : [[h(12.5), h(22.5)], [h(34), h(40.5)]];
+        // A low stand of pine saplings leaves a gap for the moon. A mature
+        // tree in the middle row hid two of Alva's ten stars at the nest.
+        const byNest = x => def.id === 'strand' && x > h(26.5) && x < h(33);
         const open = def.id === 'strand' ? [[h(21.5), h(33)], [h(73.5), h(77)]] : [[h(4), h(12.5)], [h(49), h(54)]];
         for (const row of [0, 1]) {
             for (let x = def.bounds.x0 + h(1); x < def.bounds.x1; x += h(row ? 4.6 : 2.4) + hash(x, 97 + row) * h(2.4)) {
@@ -1792,7 +1836,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
                 if (row && open.some(([a, b]) => x > a && x < b)) continue;
                 const y = groundY(x);
                 if (y === null) continue;
-                const k = row ? 1 : 0.62;
+                const k = row ? 1 : byNest(x) ? 0.21 : 0.62;
                 if (hash(x, 99) > (def.id === 'skog' ? 0.5 : 0.68)) {
                     conifer(trees, x, y + (row ? 10 : -h(0.05)), { height: h((3.4 + hash(x, 94) * 2.6) * k), width: h((1.3 + hash(x, 95) * 0.7) * k),
                         color: row ? 0x22402f : 0x243f45, hi: row ? 0x4f7c50 : 0x46676d });
@@ -1811,7 +1855,8 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             if (skip.some(([a, b]) => x > a && x < b)) continue;
             const y = groundY(x);
             if (y === null) continue;
-            if (hash(x, 172) > 0.45) conifer(farTrees, x, y - h(0.3), { height: h(2.2 + hash(x, 173) * 1.6), width: h(0.9 + hash(x, 174) * 0.5), color: 0x31495a, hi: 0x5a7386 });
+            if (byNest(x)) conifer(farTrees, x, y, { height: h(0.7 + hash(x, 173) * 0.58), width: h(0.62), color: 0x31495a, hi: 0x5a7386 });
+            else if (hash(x, 172) > 0.45) conifer(farTrees, x, y - h(0.3), { height: h(2.2 + hash(x, 173) * 1.6), width: h(0.9 + hash(x, 174) * 0.5), color: 0x31495a, hi: 0x5a7386 });
             else tree(farTrees, x, y - h(0.3), { trunk: h(0.16), height: h(1.5 + hash(x, 175) * 1.2), crown: h(0.75 + hash(x, 176) * 0.4), color: 0x344c5c, hi: 0x5a7386 });
         }
         L.back.addChildAt(farTrees, 0);
@@ -2514,30 +2559,30 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
             skyG.rect(0, Math.floor(H * i / bands), W, Math.ceil(H / bands) + 1).fill({ color: c });
         }
         // stars once the storm has passed, and a few through gaps before
-        for (const s of stars.children) {
-            s.x = s.position.x <= 1 ? s.position.x : s.x;
-        }
         stars.children.forEach((s, i) => {
             s.position.set(hash(i, 1) * W, hash(i, 2) * H * 0.55);
-            s.alpha = (night * 0.9 + 0.05) * (0.5 + 0.5 * Math.sin(t * 1.3 + s._tw)) * (G.lessMotion ? 0.8 : 1);
+            s.alpha = (night * 0.9 + 0.05) * (G.lessMotion ? 0.6 : 0.5 + 0.5 * Math.sin(t * 1.3 + s._tw));
         });
-        // the moon, where Mira drew it
-        moonState.shown = lerp(moonState.shown, G.flags.has('moon') ? 1 : moonState.target, 1 - Math.exp(-1.6 * dt));
+        // At a restored nest the stars are already up. Check before advancing
+        // the fade, or a long first frame plays the moonrise a second time.
+        const restoredSky = moonState.shown === 0 && G.flags.has('alva_stars');
+        moonState.shown = restoredSky ? 1 : lerp(moonState.shown, G.flags.has('moon') ? 1 : moonState.target, 1 - Math.exp(-1.6 * dt));
         moon.visible = moonState.shown > 0.01 && kind !== 'cave';
         // once Alva's stars are drawn, the moon and its stars rise into the open sky
         const riseTo = G.flags.has('alva_stars') ? 1 : 0;
         // it glides only while seen (the finale); a moon that fades in after a reload is already up
-        moonState.rise = G.lessMotion || moonState.shown < 0.02 ? riseTo : lerp(moonState.rise, riseTo, 1 - Math.exp(-0.9 * dt));
+        moonState.rise = G.lessMotion || restoredSky || moonState.shown < 0.02 ? riseTo : lerp(moonState.rise, riseTo, 1 - Math.exp(-0.9 * dt));
         const mp = moonScreen(W, H, moonState.rise);
         moon.position.set(mp.x, mp.y); moon.scale.set(mp.r / 60); moon.alpha = moonState.shown;
-        starsState.shown = lerp(starsState.shown, G.flags.has('alva_stars') ? 1 : 0, 1 - Math.exp(-2 * dt));
+        starsState.shown = restoredSky ? 1 : lerp(starsState.shown, G.flags.has('alva_stars') ? 1 : 0, 1 - Math.exp(-2 * dt));
         alvaStars.visible = starsState.shown > 0.01 && kind !== 'cave';
         alvaStars.children.forEach((s, i) => {
             const [dx, dy, k] = s._d;
             s.position.set(mp.x + dx * mp.r, mp.y + dy * mp.r);
             s.scale.set(k * mp.r / 30 * (1 + (G.lessMotion ? 0 : 0.12 * Math.sin(t * 2.5 + i))));
             s.rotation = G.lessMotion ? 0 : Math.sin(t * 0.7 + i) * 0.15;
-            s.alpha = starsState.shown;
+            // The large star lights first. Keep every star visible once the last one arrives.
+            s.alpha = G.lessMotion ? starsState.shown : clamp(starsState.shown * 1.65 - i * 0.073, 0, 1);
         });
         // a falling star: from the biggest of Alva's stars down across the sky, its tail fading behind it
         shootG.clear();
@@ -2571,7 +2616,7 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
         // While Mira and Alva draw: below the drawing pad's prompt, so the dots to trace are never under it.
         // Risen: in landscape, up in the open sky above the treetops, which crossed it there. In portrait
         // the speech boxes are at the top, so it stays (and the mountain is behind it, see moonLayer).
-        const r = Math.max(34, Math.min(W, H) * 0.09);
+        const r = Math.min(W * 0.1, Math.max(34, Math.min(W, H) * 0.09));
         const drawn = Math.max(r + 170, H * 0.27), sky = W > H ? Math.max(r + 62, H * 0.17) : drawn;
         const e = rise * rise * (3 - 2 * rise);
         return { x: W * 0.7, y: drawn + (sky - drawn) * e, r };
@@ -2781,8 +2826,6 @@ export function createView(PIXI, app, { assets, G, heroFactory, eggTarget = null
                 return;
             }
             case 'starsShine': {
-                const mp = moonScreen();
-                void mp;
                 await waitGame(rm ? 0.3 : 1.2);
                 return;
             }

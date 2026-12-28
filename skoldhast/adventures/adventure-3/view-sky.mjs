@@ -12,6 +12,7 @@
  * joined by the constellation's lines once drawn. After the great gallop Vintergatan lies across every sky.
  */
 import { createAlvaStar, createSkyMoon, PAL, starPoints, dashedPath } from './characters.mjs';
+import { starHorse, SKY_BOX as BOX, NECK } from './star-picture.mjs';
 import { CONSTELLATION } from './content/world.mjs';
 
 const TAU = Math.PI * 2;
@@ -70,13 +71,25 @@ function paintStars(c, w, h, { n = 260, crosses = 34, size = 1, seed = 3 } = {})
         c.beginPath(); c.moveTo(x - s, y); c.lineTo(x + s, y); c.moveTo(x, y - s); c.lineTo(x, y + s); c.stroke();
     }
 }
-/** Far nebulas in soft colour, laid in with a pencil's side. */
-function paintNebula(c, w, h, { seed = 5, colors = [0x8a5fc8, 0x3fa0b8, 0xd06aa0, 0x5a6ad8] } = {}) {
-    for (let k = 0; k < 7; k++) {
-        const x = hash(k, seed) * w, y = (0.2 + hash(k, seed + 1) * 0.6) * h, r = (0.18 + hash(k, seed + 2) * 0.25) * w, col = colors[k % colors.length];
-        const g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, rgba(col, 0.32)); g.addColorStop(0.55, rgba(col, 0.12)); g.addColorStop(1, rgba(col, 0));
-        c.fillStyle = g; c.fillRect(0, 0, w, h);
+// Dabs of the pencil's side. All the cloud and dust work happens just once on the backing canvas.
+function wash(c, x, y, r, color, strength) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rgba(color, strength));
+    g.addColorStop(0.45, rgba(color, strength * 0.42));
+    g.addColorStop(1, rgba(color, 0));
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/** Two ragged banks of colour separated by a channel of dark paper. */
+function paintNebula(c, w, h, { seed = 5 } = {}) {
+    const inks = [0x4981e7, 0x49cbd2, 0x586bd8, 0xac64c4, 0xe8759c];
+    for (let i = 0; i < 260; i++) {
+        const u = hash(i, seed), side = i % 2 ? 1 : -1;
+        const x = u * w, ridge = 0.67 - u * 0.5 + 0.095 * Math.sin(9 * u);
+        const y = (ridge + side * (0.08 + hash(i, 7) ** 2 * 0.25) + Math.sin(u * 33) * 0.022) * h;
+        const idx = clamp(Math.floor(u * 5 + side * 0.52), 0, 4);
+        wash(c, x, y, 12 + hash(i, 8) ** 2 * 132, inks[idx], 0.06 + hash(i, 9) * 0.14);
     }
     c.globalCompositeOperation = 'destination-out';
     c.lineCap = 'round';
@@ -91,19 +104,23 @@ function paintNebula(c, w, h, { seed = 5, colors = [0x8a5fc8, 0x3fa0b8, 0xd06aa0
 }
 /** Vintergatan: a river of small stars with a soft glow along it (painted once; laid across the sky). */
 function paintMilky(c, w, h) {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(214,220,255,0.10)'); g.addColorStop(0.5, 'rgba(255,246,220,0.2)');
-    g.addColorStop(0.65, 'rgba(214,220,255,0.10)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-        const x = hash(i, 61) * w, u = (hash(i, 62) + hash(i, 63) + hash(i, 64)) / 3, y = u * h;
-        const a = (1 - Math.abs(u - 0.5) * 2) * (0.35 + hash(i, 65) * 0.65);
-        c.fillStyle = `rgba(255,${240 + Math.floor(hash(i, 66) * 15)},${215 + Math.floor(hash(i, 67) * 40)},${a})`;
-        c.beginPath(); c.arc(x, y, 0.6 + hash(i, 68) * 1.4, 0, TAU); c.fill();
+    const ridge = u => 0.5 + 0.092 * Math.sin(u * 8) + 0.034 * Math.sin(u * 26);
+    for (let i = 0; i < 380; i++) {
+        const u = hash(i, 79), y = ridge(u), side = i % 2 ? -1 : 1;
+        const offset = side * (0.055 + hash(i, 80) * 0.14);
+        const ink = side > 0 ? 0x64bee4 : u < 0.55 ? 0xb69bff : 0xffb889;
+        wash(c, u * w, (y + offset) * h, 22 + hash(i, 81) * 120, ink, 0.09);
+    }
+    for (let i = 0; i < 4000; i++) {
+        const u = hash(i, 61), d = (hash(i, 62) + hash(i, 63) + hash(i, 64) - 1.5) * 0.28;
+        const x = u * w, y = (ridge(u) + d + Math.sign(d) * 0.034) * h;
+        const a = (1 - Math.abs(d) * 2.2) * (0.35 + hash(i, 65) * 0.65);
+        c.fillStyle = rgba(i % 3 === 0 ? 0xc3e6ff : 0xfff4db, a);
+        c.beginPath(); c.arc(x, y, 0.45 + hash(i, 68) ** 3 * 1.8, 0, TAU); c.fill();
     }
     c.lineCap = 'round';
     for (let i = 0; i < 70; i++) {
-        const x = hash(i, 71) * w, y = (0.3 + hash(i, 72) * 0.4) * h, s = 2 + hash(i, 73) * 4;
+        const x = hash(i, 71) * w, y = (ridge(x / w) - 0.2 + hash(i, 72) * 0.4) * h, s = 2 + hash(i, 73) * 4;
         c.strokeStyle = 'rgba(255,250,235,0.9)'; c.lineWidth = 1.2;
         c.beginPath(); c.moveTo(x - s, y); c.lineTo(x + s, y); c.moveTo(x, y - s); c.lineTo(x, y + s); c.stroke();
     }
@@ -228,7 +245,9 @@ export function createSky(RAW, PIXI, app, pen) {
 
     // --- Alva's ten: a place each, in a box of 1000 × 700 local units ---------------------------------------------
     const alva = new PIXI.Container(); alva.label = 'alva-ten';
-    const BOX = { w: 1000, h: 700 };
+    const figure = starHorse(PIXI, pen);
+    figure.alpha = 0;
+    alva.addChild(figure);
     const lines = new PIXI.Graphics(); alva.addChild(lines);
     const slots = CONSTELLATION.map(([u, v], i) => {
         const c = new PIXI.Container(); c.position.set(u * BOX.w, v * BOX.h);
@@ -252,8 +271,7 @@ export function createSky(RAW, PIXI, app, pen) {
         for (let k = 0; k < 4; k++) hole.circle((hash(k, i + 9) - 0.5) * 60, 44 + hash(k, i + 11) * 12, 2.4).fill({ color: PAL.crumb, alpha: 0.75 });
         const star = createAlvaStar(PIXI, pen, { seed: 20 + i, size: 30, crooked: 1 });
         const gold = createAlvaStar(PIXI, pen, { seed: 20 + i, size: 30, gold: true, crooked: 1 });
-        const num = new PIXI.Container();
-        c.addChild(hole, star.view, gold.view, num);
+        c.addChild(hole, star.view, gold.view);
         alva.addChild(c);
         return { c, hole, star, gold, u, v, o: hash(i, 77) * 10 };
     });
@@ -268,7 +286,7 @@ export function createSky(RAW, PIXI, app, pen) {
         // one to ten as it is traced, and then from the chest up to the neck: the body is closed, as on Alva's page in
         // the epilogue (open, it was a zigzag more than a sköldhäst)
         const pairs = slots.slice(1).map((sl, i) => [slots[i], sl]);
-        pairs.push([slots.at(-1), slots[1]]);
+        pairs.push([slots.at(-1), slots[NECK]]);
         for (const [a, b] of pairs) {
             lines.moveTo(a.u * BOX.w, a.v * BOX.h).lineTo(b.u * BOX.w, b.v * BOX.h).stroke({ color: 0xffe9a0, width: 10, alpha: 0.12 * k, cap: 'round' });
             lines.moveTo(a.u * BOX.w, a.v * BOX.h).lineTo(b.u * BOX.w, b.v * BOX.h).stroke(pen.line(0xf3d27a, 3.4, 0.85 * k));
@@ -296,9 +314,9 @@ export function createSky(RAW, PIXI, app, pen) {
 
     let kind = 'moon';
     const KIND = {
-        moon: { bg: 0xd6dcf4, nebula: 0.25, stars: 1, milkyK: 1 },
+        moon: { bg: 0xd6dcf4, nebula: 0.58, stars: 1, milkyK: 1 },
         space: { bg: 0xffffff, nebula: 0.95, stars: 1.15, milkyK: 1 },
-        ring: { bg: 0xe2d6f6, nebula: 0.55, stars: 0.9, milkyK: 1 },
+        ring: { bg: 0xe2d6f6, nebula: 0.74, stars: 0.9, milkyK: 1 },
         white: { bg: 0xffffff, nebula: 0.3, stars: 0.8, milkyK: 0.8 },
         milky: { bg: 0xe8ecff, nebula: 0.7, stars: 1.1, milkyK: 0 }
     };
@@ -319,8 +337,10 @@ export function createSky(RAW, PIXI, app, pen) {
             bg.width = W; bg.height = H; bg.tint = K.bg;
             bg.tilePosition.set(-camX * zoom * 0.02, -camY * zoom * 0.02);
             bg.alpha = 1;
-            nebula.position.set(W * 0.5 - camX * zoom * 0.015 % (W * 0.5), H * 0.42 - camY * zoom * 0.01);
-            nebula.width = Math.max(W, H) * 1.6; nebula.height = nebula.width * 0.5; nebula.alpha = K.nebula * (1 - (s.dim || 0) * 0.6);
+            // Bound the parallax instead of wrapping a non-tiling painting in the middle of a gallop.
+            nebula.position.set(W * 0.5 - Math.tanh(camX * zoom / 4800) * W * 0.12, H * 0.45 - camY * zoom * 0.01);
+            nebula.width = Math.max(W * 1.32, H * 1.65); nebula.height = Math.max(H * 1.16, nebula.width * 0.54);
+            nebula.alpha = K.nebula * (1 - (s.dim || 0) * 0.6);
             for (const [ts, par, a] of [[far, 0.03, 0.85], [near, 0.07, 1]]) {
                 ts.width = W; ts.height = H;
                 ts.tilePosition.set(-camX * zoom * par, -camY * zoom * par);
@@ -330,22 +350,31 @@ export function createSky(RAW, PIXI, app, pen) {
             const mk = (s.milky ?? 0) * K.milkyK;
             milky.visible = mk > 0.01;
             if (milky.visible) {
-                milky.position.set(W * 0.5 - camX * zoom * 0.01 % W, H * 0.34 - camY * zoom * 0.01);
+                milky.position.set(W * 0.5 - Math.tanh(camX * zoom / 5200) * W * 0.06, H * 0.34 - camY * zoom * 0.01);
                 milky.rotation = -0.38; milky.width = Math.hypot(W, H) * 1.25; milky.height = Math.max(150, Math.min(W, H) * 0.42);
-                milky.alpha = mk;
+                milky.alpha = mk * (s.traceRect ? 0.24 : s.finale ? 0.62 + 0.32 * s.rise : 0.8);
             }
             // Alva's ten
-            const r = alvaRect(W, H, s.alvaFocus || 0, s.alvaLook || 0);
+            let r = alvaRect(W, H, s.alvaFocus || 0, s.alvaLook || 0);
+            if (s.finale) {
+                const portrait = H > W * 1.15;
+                // Leave room under the hooves for the speakers, including on a nearly square tablet.
+                const size = portrait ? 0.56 : H <= 520 ? 0.74 : 0.81;
+                const w = Math.min(W * 0.96, H * (size + s.rise * 0.32));
+                const y = portrait ? H * 0.26 : H * 0.028;
+                r = s.traceRect || { x: (W - w) / 2, y, w, h: w * BOX.h / BOX.w };
+            }
             alva.visible = s.showAlva !== false;
-            alva.position.set(r.x + (s.alvaDx || 0) - camX * zoom * 0.012 * (1 - (s.alvaFocus || 0)), r.y - camY * zoom * 0.008 * (1 - (s.alvaFocus || 0)));
+            const drift = s.finale ? 0 : 1 - (s.alvaFocus || 0);
+            alva.position.set(r.x + (s.alvaDx || 0) - camX * zoom * 0.012 * drift, r.y - camY * zoom * 0.008 * drift);
             alva.scale.set(r.w / BOX.w);
             const home = !!s.home, goldOn = !!s.gold;
             slots.forEach((sl, i) => {
                 const lit = s.lit ? s.lit(i) : (home ? 1 : 0);
-                sl.hole.visible = lit < 1 && !home;
+                sl.hole.visible = lit < 1;
                 sl.hole.alpha = 0.95 * (1 - (s.dim || 0) * 0.3);
-                sl.star.view.visible = home && !goldOn;
-                sl.gold.view.visible = home && goldOn;
+                sl.star.view.visible = lit >= 1 && !goldOn;
+                sl.gold.view.visible = lit >= 1 && goldOn;
                 sl.star.update(dt, t, { k: 1, reducedMotion: rm });
                 sl.gold.update(dt, t, { k: 1, reducedMotion: rm });
                 if (s.goldUpTo !== undefined) { sl.gold.view.visible = home && i < s.goldUpTo; sl.star.view.visible = home && i >= s.goldUpTo; }
@@ -353,9 +382,15 @@ export function createSky(RAW, PIXI, app, pen) {
                 const tw = rm || lit < 1 ? 1 : 0.92 + 0.08 * Math.sin(t * 1.4 + sl.o);
                 sl.c.scale.set(tw * (home ? 0.9 : 0.72));
             });
-            const k = s.constellation ? 1 : (s.linesK || 0);
+            const k = s.constellation ? 1 : 0;
+            const target = !s.constellation ? 0 : s.finale ? 1 : 0.66;
+            figure.alpha = rm || !target ? target : lerp(figure.alpha, target, 1 - Math.exp(-dt * 2.8));
+            figure.visible = figure.alpha > 0;
+            // Keep the ten gold points in the foreground once the outline appears.
+            lines.alpha = 1 - 0.48 * figure.alpha;
             if (Math.abs(k - linesDrawn) > 0.02) drawLines(k);
-            // extra small stars Suddet rubs in
+            // A new game uses the same sky but starts without the secret.
+            extra.visible = s.extraStars > 0;
             while (extra.children.length < (s.extraStars || 0)) {
                 const i = extra.children.length;
                 const st = new PIXI.Graphics();
