@@ -14,7 +14,7 @@ import { heightOn } from '../skoldhast/src/sim.mjs';
 import { unvoiced } from './skoldhast-voice-coverage.mjs';
 import { MEASURES } from '../skoldhast/adventures/adventure-2/story.mjs';
 
-async function begin(R) {
+export async function begin(R) {
     R.G.goto('strand', 'start');
     R.story.start();
     await R.settle();
@@ -97,7 +97,7 @@ export async function climbTree(R) {
     assert.equal(G.player.surface?.id, 'brC');
     await R.walkTo(9.5, { max: 60 }); await R.settle();
     assert.ok(R.has('storm_source'), 'the crown: the storm swirls round Åsktoppen');
-    assert.equal(R.story.objective().id, 'peak');
+    assert.equal(R.story.objective().id, R.has('cloud_met') ? 'eggs' : 'peak');
 }
 
 export async function backToStrand(R) {
@@ -405,6 +405,7 @@ test('the world: shapes the simulation can walk, ten eggs, connected pages', () 
         for (const e of sc.eggs || []) ids.push(e.id);
         for (const ex of sc.exits || []) {
             assert.ok(SCENES[ex.to], ex.id);
+            assert.equal(CHECKPOINTS[ex.checkpoint]?.scene, ex.to, ex.id + ' arrival bookmark');
             assert.ok(SCENES[ex.to].spots[ex.spawn], ex.id + ' spawn');
             const sp = SCENES[ex.to].spots[ex.spawn];
             for (const back of SCENES[ex.to].exits || []) assert.ok(sp.x < back.x0 || sp.x > back.x1

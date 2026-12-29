@@ -27,10 +27,11 @@ Progress is local to this browser and origin. A private tab, cleared storage or 
 
 ## Repeating the checks
 
-Run `npm test` from the repository root. The [full adventure audit](full-audit.md) lists the routes and recovery cases. The first command below replays each saved position with its original bookmark, an obsolete name and a missing bookmark. The browser checks use Playwright and serve their own local copies. Run them one at a time on software WebGL.
+Run `npm test` from the repository root. The [story and progression review](continuity.md) covers the six routes, interrupted conversations and repeated reloads. See the [earlier audit](full-audit.md) for profile recovery. The first command below replays each saved position with its original bookmark, an obsolete name and a missing bookmark. The browser checks use Playwright and serve their own local copies. Run them one at a time on software WebGL.
 
 ```sh
 node tests/skoldhast-resume-audit.mjs
+node tests/browser/skoldhast-journey.mjs --series --viewport 390x844 --input touch --out /tmp/skoldhast-series
 node tests/browser/skoldhast-launch.mjs
 node tests/browser/skoldhast-release.mjs --out /tmp/skoldhast-release
 node tests/browser/skoldhast-save.mjs

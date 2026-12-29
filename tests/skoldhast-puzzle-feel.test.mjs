@@ -260,7 +260,9 @@ test('every local forest puzzle has a usable three-step hint sequence', () => {
         ['k1', 'kristall', 'k-plates', 'b:plates'], ['k2', 'kristall', 'k-lake', 'b:lake'],
         ['k3', 'kristall', 'k-gate', 'b:glitter'], ['spring', 'kristall', 'k-spring', 'k3_open'],
         ['t1', 'topp', 't-wind'], ['t2', 'topp', 't-chasm', 'b:blixtbro'],
-        ['t3', 'topp', 't-gap', 't2_bridge', 'b:medvind'], ['summit', 'topp', 't-climb', 't2_bridge']
+        ['t3', 'topp', 't-gap', 't2_bridge', 'b:medvind'],
+        ['t3', 'topp', 't-climb', 't2_bridge', 'b:medvind'],
+        ['summit', 'topp', 't-climb', 't2_bridge', 'gap_crossed']
     ]);
 });
 
@@ -277,4 +279,48 @@ test('every local space puzzle has a usable three-step hint sequence', () => {
         ['f2', 'mane', 'landing', 'caught', 'm5_view', 'fin_drawn'],
         ['home', 'mane', 'crater', 'caught', 'm5_view', 'fin_drawn', 'moon_whole']
     ].map(row => row[0] === 'm1' ? row : [...row, 'breakfast']));
+});
+
+test('misplaced objects in old saves return to a reachable position and can still be pushed', () => {
+    for (const [create, scene, object, key, facing, goal] of [
+        [forest, 'strand', 'ball', 'ball', -1, 'p5_washed'],
+        [forest, 'kristall', 'glitterBall', 'glitter', 1, 'k3_ball'],
+        [space, 'mane', 'box', 'box', -1, 'box_pushed'],
+        [space, 'ring', 'ice', 'ice', 1, 'ice_melted']
+    ]) {
+        const G = create();
+        for (const x of [-10000 * HL, 10000 * HL]) {
+            G.restore({ flags: [], puz: { [key]: x } });
+            assert.equal(G.puz[key], null, key);
+            assert.ok(!G.has(goal), key + ' cannot be solved by an invalid position');
+        }
+        front(G, scene, object, facing);
+        G.step(press);
+        assert.ok(G.puz[key] !== null, key + ' has moved');
+        const afterOne = create();
+        afterOne.restore(G.serialize());
+        assert.equal(afterOne.puz[key], G.puz[key], key + ' keeps the first push');
+        step(G, 1200, hold);
+        assert.ok(G.has(goal), key);
+    }
+});
+
+test('a damaged bridge refusal count cannot make the final crossing impossible', () => {
+    for (const n of [-1e20, 0.1, '1', 1]) {
+        const G = space();
+        G.restore({ flags: [], puz: { bridgeRubs: n } });
+        assert.equal(G.puz.bridgeRubs, n === 1 ? 1 : 0);
+    }
+});
+
+test('the comet remembers passed remarks on a rounded save and rejects impossible distances', () => {
+    const G = space(), { length, marks } = G.scenes.vinter.ride;
+    for (const distance of [0, marks[1].at, length, length * 2, -HL]) {
+        G.puz.ride = distance;
+        const Q = space();
+        Q.restore(G.serialize());
+        const valid = distance >= 0 && distance <= length;
+        assert.equal(Q.puz.ride, valid ? distance : 0);
+        assert.equal(Q.puz.rideMarks, valid ? marks.filter(m => m.at <= distance).length : 0);
+    }
 });

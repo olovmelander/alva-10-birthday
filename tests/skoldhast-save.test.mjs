@@ -42,7 +42,7 @@ test('broken or odd data never throws', () => {
     const got = s.load('alva').data;
     assert.deepEqual(got.flags, ['ok']);
     assert.equal(got.note.length, 200);
-    assert.equal(got.checkpoint, 'start');
+    assert.equal(got.checkpoint, null, 'the world chooses its fallback');
     assert.equal(s.load('nobody'), null);
 });
 
@@ -191,7 +191,7 @@ test('malformed optional profile fields are normalized without granting completi
     assert.equal(profile.activeAdventure, FIRST_ADVENTURE);
     assert.deepEqual(profile.settings, {});
     assert.deepEqual(profile.completedAdventures, [FIRST_ADVENTURE]);
-    assert.deepEqual(s.load('alva').data, { contentVersion: 1, flags: ['intro_done'], checkpoint: 'start', puz: {}, companionHints: [], note: '', strokes: null, ended: false, settings: {}, label: 'alva' });
+    assert.deepEqual(s.load('alva').data, { contentVersion: 1, flags: ['intro_done'], checkpoint: null, puz: {}, companionHints: [], note: '', strokes: null, ended: false, settings: {}, label: 'alva' });
     assert.equal(s.store('alva', 'Alva', { flags: [] }, 'missing'), false);
 });
 

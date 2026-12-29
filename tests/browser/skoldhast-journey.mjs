@@ -9,6 +9,7 @@
  * This is a regression route, not a claim of a human or physical-phone playtest.
  *
  * node tests/browser/skoldhast-journey.mjs --viewport 844x390 --input touch --out /tmp/journey
+ * Add --series to continue with the same profile through Äventyr 2 and 3.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,6 +21,7 @@ process.env.NO_TEST = '1';
 const { meetKlo, openCave, landApproach, caveReveal, kelpFragment, seaFragment, returnToLand, landFragment, chapter1, chapter2, chapter3 } = await import('../skoldhast-playthrough.test.mjs');
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]]] : a, []));
 const [width, height] = (args.viewport || '844x390').split('x').map(Number);
+const series = 'series' in args;
 const touchMode = args.input === 'touch';
 const out = args.out || '/tmp/skoldhast-journey';
 fs.mkdirSync(out, { recursive: true });
@@ -36,17 +38,29 @@ try {
         await pg.screenshot({ path: path.join(out, `${name}-${args.input || 'keyboard'}-${width}x${height}.png`) });
         console.log('journey:', name);
     });
-    await pg.goto(`http://127.0.0.1:${server.address().port}/skoldhast/dev/play.html?debug`);
+    const url = `http://127.0.0.1:${server.address().port}/skoldhast/`;
+    await pg.goto(series ? url : url + 'dev/play.html?debug');
     await pg.waitForSelector('.sk-title');
     await pg.evaluate(() => {
         const ui = window.__skoldhast.debug.ui, draw = ui.draw;
         ui.draw = opts => { window.__journeyDraw = opts; return draw(opts); };
     });
     await pg.locator('.sk-title button').first()[touchMode ? 'tap' : 'click']();
-    await pg.waitForFunction(() => { const b = document.querySelector('.sk-notes-skip'); b?.click(); return !!b || !!document.querySelector('.sk-draw.on'); }, null, { timeout: 60000, polling: 100 }); // skip Alva's notes (skoldhast-notes.mjs plays them)
-    const prologueDeadline = Date.now() + 90000;
+    await pg.waitForSelector('.sk-notes-skip, .sk-draw.on', { timeout: 60000 });
+    if (series) {
+        // Read every sentence in the opening, with the ordinary hurry tap.
+        const end = Date.now() + 180000;
+        for (let i = 0; await pg.locator('.sk-notes-skip').count(); i++) {
+            assert.ok(Date.now() < end, 'opening notes advance');
+            if (i === 6) await pg.evaluate(() => window.journeyShot('00-opening-notes'));
+            if (touchMode) await pg.touchscreen.tap(width * 0.3, height * 0.3);
+            else await pg.keyboard.press('Enter');
+            await pg.waitForTimeout(500);
+        }
+    } else await pg.evaluate(() => document.querySelector('.sk-notes-skip')?.click());
+    const prologueDeadline = Date.now() + 180000;
     let cloudPhotographed = false;
-    for (let i = 0; i < 500 && Date.now() < prologueDeadline; i++) {
+    for (let i = 0; i < 1500 && Date.now() < prologueDeadline; i++) {
         const state = await pg.evaluate(() => {
             const d = window.__skoldhast.debug;
             if (d.ui.dialogueOpen()) d.ui.advance();
@@ -77,7 +91,7 @@ try {
         await pg.waitForTimeout(100);
     }
     await pg.waitForFunction(() => window.__skoldhast.debug.G.flags.has('intro_done') && window.__skoldhast.debug.G.sceneId === 'land');
-    const result = await pg.evaluate(async ({ touchMode, routes }) => {
+    const result = await pg.evaluate(async ({ touchMode, routes, series }) => {
         const api = window.__skoldhast, d = api.debug;
         const { G, input, view, app, ui, story, guide } = d;
         const { snapshot, C, STEP } = await import('/skoldhast/src/sim.mjs');
@@ -138,10 +152,18 @@ try {
             ui.setContext(G.context?.label, G.player.hidden);
             guide.goal(story.goal()); guide.show(!G.busy && !ui.dialogueOpen() && !ui.panelOpen()); guide.update();
         }
+        const seen = new Set();
+        const paint = app.render.bind(app);
+        if (series) app.render = () => {}; // draw the snapshots while fast-forwarding
         async function panels() {
             while (ui.dialogueOpen() || ui.panelOpen() || document.querySelector('.sk-draw.on')) {
                 render(); app.render();
-                if (ui.dialogueOpen()) { await sleep(365); ui.advance(); }
+                if (ui.dialogueOpen()) {
+                    await sleep(365);
+                    const id = 'a1-' + G.sceneId + '-' + ui.speaker();
+                    if (series && !seen.has(id)) { seen.add(id); render(); paint(); await window.journeyShot(id); }
+                    ui.advance();
+                }
                 else if (document.querySelector('.sk-draw.on')) {
                     const opts = window.__journeyDraw, geometry = opts?.getGeometry?.() || opts, layer = document.querySelector('.sk-draw.on');
                     if (layer.classList.contains('preview')) layer.querySelector('.sk-draw-done').click();
@@ -221,7 +243,7 @@ try {
             drive(0, 0); render(); app.render();
             // Notification lifetimes use wall time. Travel acceleration can
             // otherwise photograph minutes of notifications in one stack.
-            await sleep(4000); render(); app.render(); await window.journeyShot(name);
+            await sleep(4000); render(); paint(); await window.journeyShot(name);
         };
         // meetKlo's two initial lines set the prologue's existing flag/spawn;
         // both already came from the real prologue, so prevent that reset here.
@@ -247,11 +269,16 @@ try {
         assert.ok(notes.length > 8, 'Spången plays notes along the walk');
         await shot('05-extras');
         return { flags: [...G.flags], notes: notes.length, elapsedGameMinutes: G.time / 60, steps, errors: [] };
-    }, { touchMode, routes: [meetKlo, openCave, landApproach, caveReveal, kelpFragment, seaFragment, returnToLand, landFragment, chapter1, chapter2, chapter3].map(f => f.toString()) });
+    }, { touchMode, series, routes: [meetKlo, openCave, landApproach, caveReveal, kelpFragment, seaFragment, returnToLand, landFragment, chapter1, chapter2, chapter3].map(f => f.toString()) });
     assert.deepEqual(errors, [], 'no browser errors');
     for (const flag of ['p1_inked', 'p2_open', 'p3_done', 'p4_leap', 'p5_lit', 'p6_flat', 'lamp_lit', 'p8_done', 'ended', 'exp_smak', 'signe_race', 'shells_tune']) assert.ok(result.flags.includes(flag), flag);
     fs.writeFileSync(path.join(out, `journey-${args.input || 'keyboard'}-${width}x${height}.json`), JSON.stringify(result, null, 2));
     console.log(JSON.stringify({ viewport: `${width}x${height}`, input: args.input || 'keyboard', steps: result.steps, notes: result.notes, gameMinutes: result.elapsedGameMinutes }));
+    if (series) {
+        const { continueSeries } = await import('./skoldhast-series.mjs');
+        await continueSeries(pg, out);
+        assert.deepEqual(errors, [], 'no browser errors in the whole series');
+    }
 } catch (error) {
     if (pg) {
         await pg.screenshot({ path: path.join(out, `failure-${args.input || 'keyboard'}-${width}x${height}.png`) }).catch(() => {});

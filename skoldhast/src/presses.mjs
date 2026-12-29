@@ -38,3 +38,12 @@ export function stepAction(G, input, hiding) {
         p.pushHold = { id: action.id, facing: p.facing, next: G.time + (input.act ? 0.48 : 0.32) };
     }
 }
+
+/** Only restore pushes along the actual track. The final push can pass the
+ * edge by less than one step before the roll, fall or melt is committed. */
+export function savedPushX(x, { x0, edge, sunX, step }) {
+    if (!Number.isFinite(x)) return null;
+    const end = edge ?? sunX;
+    const distance = (x - x0) * Math.sign(end - x0);
+    return distance >= 0 && distance < Math.abs(end - x0) + step ? x : null;
+}

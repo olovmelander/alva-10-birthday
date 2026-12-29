@@ -33,16 +33,22 @@ export function createRobot() {
     let travelWanted = null;
     G.on('openTravel', () => { if (travelWanted) { const id = travelWanted; travelWanted = null; story.travelTo(id); } });
 
+    async function step(inp = {}) {
+        G.step({ x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop, hopHeld: !!inp.hopHeld, act: !!inp.act, hide: !!inp.hide, tapHero: !!inp.tapHero });
+        await tick();
+        if (inp.act) await tick();
+    }
+    return drive({ G, story, log, saves, events, step, travel: id => { travelWanted = id; } });
+}
+
+// Browser routes supply the live story, input step and events instead of the Node UI.
+export function drive({ G, story, log, saves, events, step, travel }) {
     const p = () => G.player;
     const where = () => {
         const q = p();
         return `${G.sceneId} x=${(q.x / HL).toFixed(2)} y=${(q.y / HL).toFixed(2)} mode=${q.mode} vx=${Math.round(q.vx)} vy=${Math.round(q.vy)}` +
             ` hidden=${q.hidden} busy=${G.busy} beat=${story.running()} surface=${q.surface?.id || '-'} ctx=${G.context?.id || '-'} carry=${G.carry?.def.id || '-'}`;
     };
-    async function step(inp = {}) {
-        G.step({ x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop, hopHeld: !!inp.hopHeld, act: !!inp.act, hide: !!inp.hide, tapHero: !!inp.tapHero });
-        await tick();
-    }
     async function hold(seconds, inp = {}) {
         const n = Math.round(seconds / STEP);
         for (let i = 0; i < n; i++) await step(i === 0 ? inp : { ...inp, act: false, hide: false, hop: false, tapHero: false });
@@ -108,7 +114,7 @@ export function createRobot() {
             return { x: Math.max(-0.3, Math.min(0.3, (xHL * HL - q.x) / HL)), y: 0.45 };
         }, 8, `landOn ${xHL},${yHL}`);
     }
-    async function act() { await step({ act: true }); await tick(); }
+    async function act() { await step({ act: true }); }
     async function hide() { await step({ hide: true }); }
     async function emerge() { await step({ hop: true }); }
     async function context(id, maxSeconds = 5) {
@@ -132,7 +138,6 @@ export function createRobot() {
         await until(() => p().mode !== 'ground' && (p().x - hideAtHL * HL) * dir >= 0 || p().mode === 'ground' && G.time > 0 && false, () => ({ x: dir * (run ? 1 : 0.5) }), 4, `jump to ${hideAtHL}`);
         await step({ hide: true });
     }
-    function travel(id) { travelWanted = id; }
     /** Hop up onto a rock above (the Moon's stairs): steer toward its middle in the air, as a player would. */
     async function climb(xHL, yHL, { max = 12 } = {}) {
         const tx = xHL * HL, ty = yHL * HL;

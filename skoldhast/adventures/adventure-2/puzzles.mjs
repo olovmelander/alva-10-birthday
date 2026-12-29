@@ -20,6 +20,7 @@
  * Completed steps are flags (they are what the save keeps). Transient motion
  * (a falling egg, the rolling ball) restarts as finished after a reload.
  */
+import { savedPushX } from '../../src/presses.mjs';
 import { HL, cond, heightOn } from '../../src/sim.mjs';
 import { CONTEXT, FEEDBACK } from './content/sv.mjs';
 import { EGG_IDS } from './content/world.mjs';
@@ -440,8 +441,8 @@ export function restorePuzzles(G, puz) {
         const n = beats(puz.crystal?.[id], c.beats);
         if (n && !G.flags.has(id)) G.puz.crystal[id] = n;
     }
-    G.puz.ball = Number.isFinite(puz.ball) ? puz.ball : null;
-    G.puz.glitter = Number.isFinite(puz.glitter) ? puz.glitter : null;
+    G.puz.ball = savedPushX(puz.ball, G.scenes.strand.ball);
+    G.puz.glitter = savedPushX(puz.glitter, G.scenes.kristall.glitterBall);
     if (G.flags.has('k3_pushed') && !G.flags.has('k3_ball')) G.flags.add('k3_ball');
     if (G.flags.has('p4_lit')) G.flags.add('lantern');
     // an interrupted roll is finished on reload: the river has washed the ball

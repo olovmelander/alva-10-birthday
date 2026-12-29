@@ -39,11 +39,11 @@ const PUZZLES = [
     { id: 'k1', scene: 'kristall', areas: ['k-plates'], solved: F => F.has('k1_bridge'), seen: 'b:plates' },
     { id: 'k2', scene: 'kristall', areas: ['k-lake'], solved: F => F.has('egg_e4'), seen: 'b:lake' },
     { id: 'k3', scene: 'kristall', areas: ['k-beetle', 'k-gate'], solved: F => F.has('egg_e8'), seen: 'b:glitter' },
-    { id: 'spring', scene: 'kristall', areas: ['k-spring'], solved: F => F.has('topp_reached'), needs: 'k3_open' },
+    { id: 'spring', scene: 'kristall', areas: ['k-spring'], solved: F => F.has('cloud_met'), needs: 'k3_open' },
     { id: 't1', scene: 'topp', areas: ['t-wind'], solved: F => F.has('wind_passed') },
     { id: 't2', scene: 'topp', areas: ['t-chasm'], solved: F => F.has('t2_bridge'), seen: 'b:blixtbro' },
-    { id: 't3', scene: 'topp', areas: ['t-gap'], solved: F => F.has('gap_crossed'), needs: 't2_bridge', seen: 'b:medvind' },
-    { id: 'summit', scene: 'topp', areas: ['t-climb', 't-summit'], solved: F => F.has('cloud_met'), needs: 't2_bridge' }
+    { id: 't3', scene: 'topp', areas: ['t-gap', 't-climb'], solved: F => F.has('gap_crossed'), needs: 't2_bridge', seen: 'b:medvind' },
+    { id: 'summit', scene: 'topp', areas: ['t-climb', 't-summit'], solved: F => F.has('cloud_met'), needs: 'gap_crossed' }
 ];
 // the flag that frees each of these puzzles' eggs before it is picked up
 const FREED = { p1: 'p1_fallen', p5: 'p5_washed', p4: 'p4_lit', k3: 'k3_open' };
@@ -300,7 +300,7 @@ export function createStory(G, io) {
     /** Inside the mountain the way up comes first: no hint sends the sköldhäst back out for an egg. */
     function peakStep() {
         if (F.has('cloud_met') || (G.sceneId !== 'kristall' && G.sceneId !== 'topp')) return null;
-        return PEAK_PATH.map(id => PUZZLES.find(pz => pz.id === id)).find(pz => !pz.solved(F) && available(pz)) || null;
+        return PEAK_PATH.map(id => PUZZLES.find(pz => pz.id === id)).find(pz => pz.scene === G.sceneId && !pz.solved(F) && available(pz)) || null;
     }
     let peeking = false;
     function ladder(id) {
@@ -333,8 +333,12 @@ export function createStory(G, io) {
     }
     function nextHint() {
         if (F.has('ended')) return { puzzle: null, text: null };
-        // Once the last egg is home, the way back takes priority over an optional detour.
-        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) return ladder('nest');
+        // The last egg may be on the far lip of the ravine. Getting home
+        // requires the vine first, even if the notebook already counts ten.
+        if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL) {
+            if (G.sceneId === 'skog' && !F.has('p7_vine') && G.player.x <= G.sceneDef.vinePull.x1) return ladder('vine');
+            return ladder('nest');
+        }
         const pz = activePuzzle() || peakStep();
         // the puzzle is done and its egg lies free: say so, not how to solve it again (5 November)
         if (pz && FREED[pz.id] && F.has(FREED[pz.id])) return { puzzle: pz.id, level: 0, text: HINTS.pickup[0] };
@@ -395,7 +399,7 @@ export function createStory(G, io) {
         if (F.has('cloud_met')) return n < EGG_TOTAL
             ? { id: 'eggs', text: GOALS.lastEggs(n, EGG_TOTAL), why: GOALS.lastWhy }
             : { id: 'nest', text: GOALS.nest, why: GOALS.nestWhy };
-        if (F.has('topp_reached')) return { id: 'peak', text: GOALS.summit, why: GOALS.summitWhy };
+        if (G.sceneId === 'topp' && F.has('topp_reached')) return { id: 'peak', text: GOALS.summit, why: GOALS.summitWhy };
         if (F.has('storm_source')) return { id: 'peak', text: GOALS.peak, why: !F.has('lantern') ? GOALS.peakDark : G.sceneId === 'kristall' ? GOALS.peakInside : GOALS.peakWhy };
         return { id: 'eggs', text: GOALS.eggs(n, EGG_TOTAL), why: GOALS.eggsWhy };
     }
@@ -476,15 +480,9 @@ export function createStory(G, io) {
     function onEgg({ id, n }) {
         io.audio?.sfx?.('egg');
         ui().toast?.(WORDS.eggToast(n, EGG_TOTAL));
-        // the claws that pick the cocoa fruit; when the love scene follows, it takes Klo's line about them
-        if (id === 'e2') beat('fallen', async () => {
-            await say(STORY.fallen);
-            if (G.actors.tukan) G.actors.tukan.pose = 'happy';
-            await say(n === 2 ? STORY.claws.slice(0, 2) : STORY.claws);
-            if (G.actors.tukan) G.actors.tukan.pose = 'idle';
-        });
-        if (id === 'e7') beat('tradeThanks', () => say(F.has('cloud_met') ? STORY.tradeThanksLate : STORY.tradeThanks));
-        if (n === 1) beat('firstEgg', async () => { await say(STORY.firstEgg); await say(STORY.alvaFirstEgg); });
+        if (id === 'e2') fallen(n);
+        if (id === 'e7') tradeThanks();
+        if (n === 1) firstEgg();
         else if (!['e2', 'e5', 'e7'].includes(id)) think(STORY.eggLine?.[id] || STORY.eggLines[eggLine++ % STORY.eggLines.length], { gap: 0 });
         if (STORY.love[n] && G.sceneId !== 'topp') onLove(n);
         if (id === 'e10' && !F.has('p7_vine') && !F.has('ended')) beat('vineAsk', () => say(STORY.vineAsk));
@@ -495,6 +493,45 @@ export function createStory(G, io) {
         });
         G.emit('eggCount', { n });
         io.save?.();
+    }
+
+    function fallen(n) {
+        // the claws that pick the cocoa fruit; when the love scene follows, it takes Klo's line about them
+        beat('fallen', async () => {
+            await say(STORY.fallen);
+            if (G.actors.tukan) G.actors.tukan.pose = 'happy';
+            await say(n === 2 ? STORY.claws.slice(0, 2) : STORY.claws);
+            if (G.actors.tukan) G.actors.tukan.pose = 'idle';
+        });
+    }
+    function tradeThanks() {
+        beat('tradeThanks', () => say(F.has('cloud_met') ? STORY.tradeThanksLate : STORY.tradeThanks));
+    }
+    function firstEgg() {
+        beat('firstEgg', async () => { await say(STORY.firstEgg); await say(STORY.alvaFirstEgg); });
+    }
+    function foundCoin() {
+        beat('coin', () => say(done('magpie') ? STORY.coin : STORY.coinEarly));
+    }
+
+    // Egg pickups save before their conversations finish. Only resume scenes
+    // that still make sense at this checkpoint, without awarding anything twice.
+    function resumeFinds(n) {
+        if (!done('arrive') || F.has('ended') || F.has('eggs_in_nest')) return;
+        if (G.sceneId === 'strand') {
+            if (F.has('egg_e2') && !done('fallen')) fallen(n);
+            if (F.has('coin_got') && !F.has('coin_given')) foundCoin();
+            if (F.has('coin_given')) {
+                if (!F.has('clue_cloudCries') && !F.has('cloud_met')) beat('trade', cloudClue);
+                if (F.has('egg_e7')) tradeThanks();
+            }
+        }
+        if (n === 1) firstEgg();
+    }
+
+    async function cloudClue() {
+        await say(STORY.trade.slice(2));
+        clue('cloudCries');
     }
 
     /** The first clue about the lightning: out under the sky, and only while it is still a mystery. */
@@ -877,13 +914,14 @@ export function createStory(G, io) {
         G.on('cocoaFall', cocoaAgain),
         G.on('egg', onEgg),
         G.on('enter', onEnter),
-        G.on('scene', () => {
+        G.on('scene', ({ from }) => {
             G.hatchFollow = false; // the little researchers stay by their nest when the page turns
             rocketThisVisit = false;
             G.flag('visited_' + G.sceneId);
             setupActors();
-            // a love scene skipped on the peak comes when they are home
             const n = eggsFound(G);
+            if (!from) resumeFinds(n);
+            // a love scene skipped on the peak comes when they are home
             if (G.sceneId !== 'topp') for (const k of [2, 4, 6, 8]) if (n >= k && !done('love' + k)) { onLove(k); break; }
             lightning();
         }),
@@ -922,14 +960,14 @@ export function createStory(G, io) {
             beat('washed', () => say(F.has('k3_ball') ? [STORY.washed[0], ...STORY.washedLate] : STORY.washed));
         }),
         G.on('seedsLit', () => beat('seedsLit', seedsLit)),
-        G.on('coin', () => { io.audio?.sfx?.('coin'); beat('coin', () => say(F.has('b:magpie') ? STORY.coin : STORY.coinEarly)); }),
+        G.on('coin', () => { io.audio?.sfx?.('coin'); foundCoin(); }),
         G.on('trade', () => beat('trade', async () => {
             await fx('coinGive', {}); // the coin flies from the sköldhäst to Skatan's beak
             if (G.actors.skata) G.actors.skata.pose = 'coin';
             await say(STORY.trade.slice(0, 2));
             await fx('eggsDrop', { ids: ['e7'] });
             collectEgg(G, 'e7');
-            if (!F.has('cloud_met')) { await say(STORY.trade.slice(2)); clue('cloudCries'); }
+            if (!F.has('cloud_met')) await cloudClue();
         })),
         G.on('land', (e) => {
             if (e.id === 'leap-p7') beat('leapDone', () => say(STORY.leapDone));
@@ -977,7 +1015,8 @@ export function createStory(G, io) {
             }
             if (!done('arrive')) arrive();
             if (F.has('cloud_met') && G.sceneId === 'topp' && !F.has('ended')) rideHome();
-            else if (F.has('cloud_met') && eggsFound(G) >= EGG_TOTAL && !F.has('ended') && G.sceneId === 'strand') maybeFinale(true);
+            // Other shore checkpoints can be a whole river away. Entering the
+            // nest (including a load there) starts the finale in the right place.
         },
         step(dt) {
             if (!current && queue.length) run(queue.shift());

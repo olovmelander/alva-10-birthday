@@ -233,7 +233,9 @@ function migrate(d) {
     return {
         contentVersion: contentVersion(d.contentVersion),
         flags: d.flags.filter((f) => typeof f === 'string' && f.length < 40),
-        checkpoint: typeof d.checkpoint === 'string' ? d.checkpoint : 'start',
+        // An absent bookmark is different from one deliberately saved at the
+        // start. Let the individual book choose a landing from its own flags.
+        checkpoint: typeof d.checkpoint === 'string' ? d.checkpoint : null,
         puz: record(d.puz) ? d.puz : {},
         companionHints: Array.isArray(d.companionHints) ? d.companionHints.slice(0, 128) : [],
         note: typeof d.note === 'string' ? d.note.slice(0, 200) : '',

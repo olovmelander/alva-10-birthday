@@ -1,3 +1,16 @@
+## Keeping the thread across a pause
+
+[Story and progression review](../docs/skoldhast/continuity.md) · [Portrait](../docs/skoldhast/shots/continuity/390x844.webp) · [Landscape](../docs/skoldhast/shots/continuity/844x390.webp) · [Desktop](../docs/skoldhast/shots/continuity/1440x900.webp)
+
+- The forest remembers which side of a page turn the player reached. The tenth egg can be brought home from across the river. Hatching starts at the nest. Help covers the vine, the way back up the spring and the tailwind before the final climb.
+- Interrupted finds and trades retain the conversation that explains the clue. Either planet order keeps the sisters’ missing eraser and Nova’s fourth hypothesis. The photographs, eyewitness account and previous deductions stay finished. No changes to the recorded Swedish.
+- Missing bookmarks reach the book’s own recovery logic. The one-way trip home cannot send a player back to an earlier planet without a rocket. Old out-of-bounds pushes and invalid puzzle counters recover without granting progress.
+- All 589 tests passed. The audit covers 516 distinct states from six complete routes, each restored three ways. Three more runs continued from 14 reloads through the endings. The browser route uses the earned profile to unlock the later books. The text checks cover both sizes and five layouts.
+- No known remaining blocker on the tested routes. An interrupted exchange may restart at its first line. Next, watch a first-time player try the tailwind, Nova’s catch and the last drawing on a real phone.
+- Frågor till Pappa. No decision needed.
+
+---
+
 ## Returning to the right story
 
 [Full audit and repeatable checks](../docs/skoldhast/full-audit.md) · [The stone before and after](../docs/skoldhast/shots/recovery/stone.webp) · [Portrait](../docs/skoldhast/shots/recovery/390x844.webp) · [Landscape](../docs/skoldhast/shots/recovery/844x390.webp) · [Desktop](../docs/skoldhast/shots/recovery/1440x900.webp)

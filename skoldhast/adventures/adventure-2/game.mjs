@@ -17,7 +17,14 @@ const TRANSIENT = new Set(['flash', 'tailwind']);
 
 // Only used for a retired or damaged bookmark. Valid backtracking stays intact.
 function recoveryCheckpoint(flags) {
-    if (flags.has('ended') || flags.has('cloud_met')) return 'nest';
+    if (flags.has('ended') || flags.has('eggs_in_nest')) return 'nest';
+    // An interrupted handover pins the last page more precisely than the
+    // places visited so far, particularly when the mountain came first.
+    if (flags.has('coin_given') && !flags.has('b:tradeThanks')) return 'east';
+    if (flags.has('coin_got') && !flags.has('b:coin') && !flags.has('coin_given')) return 'east';
+    if (flags.has('egg_e10') && !flags.has('p7_vine')) return 'ledge';
+    if (flags.has('egg_e2') && !flags.has('b:fallen')) return 'start';
+    if (flags.has('cloud_met')) return 'nest';
     if (flags.has('visited_topp')) return 'topp';
     if (flags.has('visited_kristall')) return 'kristall';
     if (flags.has('visited_skog')) return 'skog';
@@ -132,7 +139,12 @@ export function createGame() {
                         || (ex.dir && p.vx * ex.dir <= 0 && (inp.x || 0) * ex.dir <= 0)) continue;
                     let swimState = null;
                     if (p.mode === 'swim') swimState = Object.fromEntries(SWIM_KEYS.map(key => [key, p[key]]));
-                    G.emit('exit', ex); G.goto(ex.to, ex.spawn, { swimState, unhide: !!ex.unhide }); break;
+                    G.emit('exit', ex);
+                    G.goto(ex.to, ex.spawn, { swimState, unhide: !!ex.unhide });
+                    // A phone can close during the page turn, before the next
+                    // area is entered. The bookmark belongs to the new page.
+                    G.setCheckpoint(ex.checkpoint);
+                    break;
                 }
             }
             if (G.story) G.story.step(dt);
@@ -151,6 +163,9 @@ export function createGame() {
             for (const f of data.flags || []) G.flags.add(f);
             G.checkpoint = typeof data.checkpoint === 'string' && Object.hasOwn(CHECKPOINTS, data.checkpoint)
                 ? data.checkpoint : recoveryCheckpoint(G.flags);
+            // An older version could start the hatching from a distant bank.
+            // Keep a ceremony already in progress together with its actors.
+            if (G.flags.has('eggs_in_nest') && !G.flags.has('ended')) G.checkpoint = 'nest';
             Object.assign(G.puz, createPuzzleState());
             restorePuzzles(G, data.puz || {});
             const cp = CHECKPOINTS[G.checkpoint];
