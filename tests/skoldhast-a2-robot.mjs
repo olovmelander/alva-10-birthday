@@ -32,16 +32,22 @@ export function createRobot() {
     const events = [];
     G.on('*', (type, e) => { if (type !== 'hoof' && type !== 'ink' && type !== 'paddle') events.push({ t: G.time, type, ...e }); });
 
+    async function step(inp = {}) {
+        G.step({ x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop, hopHeld: !!inp.hopHeld, act: !!inp.act, hide: !!inp.hide, tapHero: !!inp.tapHero });
+        await tick();
+        if (inp.act) await tick();
+    }
+    return drive({ G, story, log, saves, events, step });
+}
+
+// Browser routes supply the live story, input step and events instead of the Node UI.
+export function drive({ G, story, log, saves, events, step }) {
     const p = () => G.player;
     const where = () => {
         const q = p();
         return `${G.sceneId} x=${(q.x / HL).toFixed(2)} y=${(q.y / HL).toFixed(2)} mode=${q.mode} vx=${Math.round(q.vx)} vy=${Math.round(q.vy)}` +
             ` hidden=${q.hidden} busy=${G.busy} beat=${story.running()} surface=${q.surface?.id || '-'} ctx=${G.context?.id || '-'}`;
     };
-    async function step(inp = {}) {
-        G.step({ x: inp.x || 0, y: inp.y || 0, hop: !!inp.hop, hopHeld: !!inp.hopHeld, act: !!inp.act, hide: !!inp.hide, tapHero: !!inp.tapHero });
-        await tick();
-    }
     async function hold(seconds, inp = {}) {
         const n = Math.round(seconds / STEP);
         for (let i = 0; i < n; i++) await step(i === 0 ? inp : { ...inp, act: false, hide: false, hop: false, tapHero: false });
@@ -83,7 +89,7 @@ export function createRobot() {
             return { x: (dx / d) * m, y: (dy / d) * m };
         }, max, `swimTo ${xHL},${yHL}`);
     }
-    async function act() { await step({ act: true }); await tick(); }
+    async function act() { await step({ act: true }); }
     async function hide() { await step({ hide: true }); }
     async function emerge() { await step({ hop: true }); }
     /** Buck straight up (standing still) and wait to land on whatever is above. */

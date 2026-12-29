@@ -151,3 +151,56 @@ test('Utsikten: a reload in the middle plays the view again, with hypothesis 2',
     await Q.settle();
     assert.ok(said(Q, STORY.hypothesis2) && Q.has('clue_white') && Q.has('b:view'));
 });
+
+test('both planet orders keep the sisters’ missing eraser conversation when interrupted after arrival', async () => {
+    for (const [second, first] of [['ring', 'stjarn'], ['stjarn', 'ring']]) {
+        const R = await at('mane', 'start', [...AFTER_MOON, 'visited_' + first, 'b:' + first + 'Arrive']);
+        const save = saveWhen(R, STORY.eraserGone);
+        await route.travel(R, second, 3.6);
+        const Q = await reload(save.data);
+        assert.ok(said(Q, STORY.eraserGone) && Q.has('clue_gone'));
+        assert.ok(!said(Q, STORY[second + 'Arrive']));
+        assert.deepEqual(notes(Q), notes(R));
+        assert.ok(!said(await reload(Q.G.serialize()), STORY.eraserGone));
+    }
+});
+
+test('ring first, then Pip: interrupting hypothesis four preserves the discovery without repeating three', async () => {
+    const R = await at('stjarn', 'pipArrive', [...AFTER_MOON, 'visited_ring', 'b:ringArrive', 'b:cometSaw', 'light_l7',
+        'light_l8', 'light_l9', 'b:cometRest', 'visited_stjarn', 'b:stjarnArrive', 'b:eraserGone', 'clue_gone',
+        'wagon_drawn', 'b:wagonDone', 'belt_lit', 'light_l4', 'b:beltDone', 'bear_nose', 'b:bearWakes', 'light_l5', 'clue_rubber']);
+    R.G.setCheckpoint('pip');
+    const third = saveWhen(R, STORY.hypothesis3);
+    const save = saveWhen(R, STORY.crooked);
+    await R.floatTo(77.15, -0.55, { tol: 0.15 });
+    await R.hide();
+    await R.flag('pip_met', {}, 20);
+    await R.settle();
+    const P = await reload(third.data);
+    assert.ok(!said(P, STORY.pipDone) && said(P, STORY.hypothesis3) && said(P, STORY.crooked));
+    assert.deepEqual(notes(P), notes(R));
+    const Q = await reload(save.data);
+    assert.ok(!said(Q, STORY.pipDone) && !said(Q, STORY.hypothesis3));
+    assert.ok(said(Q, STORY.crooked) && Q.has('clue_crooked'));
+    assert.deepEqual(notes(Q), notes(R));
+    assert.ok(!said(await reload(Q.G.serialize()), STORY.crooked));
+});
+
+test('Pip first, then the comet: a reload during the fourth hypothesis continues after the eyewitness account', async () => {
+    const R = await at('ring', 'cometEdge', [...AFTER_MOON, 'visited_stjarn', 'b:stjarnArrive', 'b:eraserGone', 'clue_gone',
+        'light_l4', 'light_l5', 'light_l6', 'b:pipDone', 'clue_photo', 'clue_rubber', 'b:hypothesis3',
+        'visited_ring', 'b:ringArrive', 'slung', 'gravel_passed', 'ice_melted', 'light_l7']);
+    R.G.setCheckpoint('icedock');
+    const save = saveWhen(R, STORY.crooked);
+    await R.until(() => R.p().mode !== 'ground', { x: 0.4 }, 4, 'off the end');
+    await R.step({ hide: true });
+    await R.until(() => R.p().surface?.id === 'rest' && R.p().mode === 'ground' && !R.G.carry, {}, 15, 'on Rastplatsen');
+    await R.emerge();
+    await R.flag('comet_rest', {}, 12);
+    await R.settle();
+    const Q = await reload(save.data);
+    assert.ok(!said(Q, STORY.cometRest) && !said(Q, STORY.cometSaw));
+    assert.ok(said(Q, STORY.crooked) && Q.has('clue_crooked'));
+    assert.deepEqual(notes(Q), notes(R));
+    assert.ok(!said(await reload(Q.G.serialize()), STORY.crooked));
+});

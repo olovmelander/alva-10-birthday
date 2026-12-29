@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+const runTests = !process.env.NO_TEST;
 process.env.NO_TEST = '1';
 const { createRobot, HL } = await import('./skoldhast-a2-robot.mjs');
 const P = await import('./skoldhast-a2-playthrough.test.mjs');
@@ -37,8 +38,8 @@ async function swimOut(R, dir, past) {
     await R.settle();
 }
 
-test('any order: the lantern, straight up to the cloud, then back for all the rest, to the hatching', { timeout: 600000 }, async () => {
-    const R = createRobot(), { G } = R;
+export async function mountainFirst(R) {
+    const { G } = R;
     G.goto('strand', 'start'); R.story.start(); await R.settle();
 
     // only the bridge and the seeds in the west
@@ -97,7 +98,7 @@ test('any order: the lantern, straight up to the cloud, then back for all the re
     assert.ok(said(R).includes(lineOf(STORY.vineAsk[0])), 'she asks for the vine as soon as the egg is taken');
     await R.walkTo(33.9); await R.settle();
     await R.face(1); await R.context('pull'); await R.settle();
-    await P.climbTree(R).catch(() => {}); // it also asserts the goal of the usual order
+    await P.climbTree(R);
     await R.settle();
     assert.ok(R.has('b:source'), 'the crown is reached');
     await P.backToStrand(R);
@@ -113,6 +114,13 @@ test('any order: the lantern, straight up to the cloud, then back for all the re
     await R.until(() => R.has('ended'), { x: -0.5 }, 90, 'the finale at the nest');
     await R.settle();
 
+    return metAt;
+}
+
+if (runTests) {
+test('any order: the lantern, straight up to the cloud, then back for all the rest, to the hatching', { timeout: 600000 }, async () => {
+    const R = createRobot();
+    const metAt = await mountainFirst(R);
     const all = said(R), late = all.slice(metAt);
     // the crown knows the cloud has been met
     for (const stale of [STORY.sourceMira[0], STORY.sourceMira[1], STORY.source[1], STORY.source[2], STORY.sourceLit[0], STORY.sourceLateGo[0]])
@@ -424,3 +432,99 @@ test('"Jag har fastnat" never puts the player past what is still closed, swimmin
     G.flags.add('k3_open'); G.terrain.refresh?.();
     assert.equal(from('kristall', [], 74, 1, 'swim'), 70.5);
 });
+
+async function reopen(data) {
+    const R = createRobot();
+    R.G.restore(structuredClone(data));
+    R.story.start();
+    await R.settle();
+    return R;
+}
+
+test('reopening the first two egg pickups keeps the reason for the shell and the joke about the claws', async () => {
+    const run = createRobot();
+    run.G.goto('strand', 'start');
+    run.story.start();
+    await run.settle();
+    await P.digAndCocoa(run);
+    for (const [egg, scene, lines] of [['egg_e1', 'firstEgg', STORY.firstEgg], ['egg_e2', 'fallen', STORY.fallen]]) {
+        const save = run.saves.find(s => s.data.flags.includes(egg) && !s.data.flags.includes('b:' + scene));
+        const R = await reopen(save.data);
+        assert.ok(said(R).includes(lineOf(lines[0])));
+        assert.ok(R.has('b:' + scene));
+        if (egg === 'egg_e2') {
+            assert.ok(said(R).indexOf(lineOf(STORY.fallen[0])) < said(R).indexOf(lineOf(STORY.love[2][0])));
+        }
+        const again = await reopen(R.G.serialize());
+        assert.ok(!said(again).includes(lineOf(lines[0])));
+        assert.equal(again.G.eggs(), R.G.eggs());
+    }
+});
+
+test('the magpie gives her clue before Tukankrabban thanks her, even when interrupted during the trade', async () => {
+    const flags = [...LANTERN, 'b:magpie', 'coin_got'];
+    const coin = await reopen({ flags, checkpoint: 'east' });
+    assert.ok(said(coin).includes(lineOf(STORY.coin[0])));
+    for (const awarded of [false, true]) {
+        const R = await reopen({ flags: [...flags, 'b:coin', 'coin_given', ...(awarded ? ['egg_e7'] : [])], checkpoint: 'east' });
+        const lines = said(R), clue = lines.indexOf(lineOf(STORY.trade[2]));
+        assert.ok(clue >= 0 && clue < lines.indexOf(lineOf(STORY.tradeThanks[0])));
+        assert.equal(R.G.eggs(), 2);
+        assert.ok(R.story.notebook().clues.some(c => c.id === 'cloudCries'));
+        const again = await reopen(R.G.serialize());
+        assert.ok(!said(again).includes(lineOf(STORY.trade[2])));
+        assert.ok(!said(again).includes(lineOf(STORY.tradeThanks[0])));
+    }
+    const late = await reopen({ flags: [...flags, 'coin_given', 'cloud_met', 'egg_e5'], checkpoint: 'east' });
+    assert.ok(said(late).includes(lineOf(STORY.tradeThanksLate[0])));
+    assert.ok(!late.has('clue_cloudCries'));
+});
+
+const allEggs = [...MOUNTAIN, 'cloud_met', 'b:summit', 'b:fallen', 'b:love2', 'b:love4', 'b:love6', 'b:love8',
+    ...Array.from({ length: 10 }, (_, n) => 'egg_e' + (n + 1))];
+
+test('the tenth egg on the east bank survives a reload, then walking home triggers the hatching once', async () => {
+    const R = await reopen({ flags: allEggs, checkpoint: 'east' });
+    assert.equal(R.G.eggs(), 10);
+    assert.equal(R.story.objective().id, 'nest');
+    assert.ok(!R.has('eggs_in_nest') && !R.has('ended'));
+    await R.walkTo(58.5);
+    await R.until(() => R.p().mode === 'swim', { x: -1 }, 6, 'river');
+    await R.swimTo(40, 0.6, { max: 30 });
+    await swimOut(R, -1, 33);
+    await R.until(() => R.has('ended'), { x: -0.5 }, 90, 'the nest');
+    await R.settle();
+    assert.equal(R.log.filter(e => e.name === 'hatch').length, 1);
+    const again = await reopen(R.G.serialize());
+    assert.ok(again.has('ended') && !again.log.some(e => e.name === 'hatch'));
+});
+
+test('with all ten eggs beyond the ravine, help explains the vine before sending the player home', async () => {
+    const R = await reopen({ flags: allEggs, checkpoint: 'ledge' });
+    for (const text of HINTS.vine) assert.equal(R.story.hint().text, text);
+    await R.walkTo(33.9);
+    await R.face(1);
+    await R.context('pull');
+    await R.settle();
+    assert.ok(R.has('p7_vine'));
+    assert.equal(R.story.hint().text, HINTS.nest[0]);
+});
+
+test('the first frame back from the forest saves the near side of the drawn bridge', async () => {
+    const forest = await reopen({ flags: LANTERN, checkpoint: 'skog' });
+    await forest.until(() => forest.G.sceneId === 'strand', { x: 1 }, 5, 'back to the shore');
+    const R = await reopen(forest.G.serialize());
+    assert.equal(R.G.checkpoint, 'west');
+    await R.walkTo(11);
+    assert.equal(R.G.sceneId, 'strand');
+});
+
+test('going back down the spring restores the cave goal and uphill hint', async () => {
+    const top = await reopen({ flags: [...MOUNTAIN, ...K1, 'egg_e4', 'egg_e8', 'k3_open', 'topp_reached'], checkpoint: 'topp' });
+    await top.until(() => top.G.sceneId === 'kristall', () => ({ x: top.p().x > 1.5 * HL ? -0.75 : 0, y: 1 }), 15, 'swim down the spring');
+    const R = await reopen(top.G.serialize());
+    assert.equal(R.G.sceneId, 'kristall');
+    assert.equal(R.story.objective().why, GOALS.peakInside);
+    assert.equal(R.story.hint().text, HINTS.spring[0]);
+});
+}

@@ -157,8 +157,8 @@ SCENES.strand = {
     magpie: { x: h(68.1), y: h(-2.85), surface: 'br5', reach: h(1.4) },
     nest: { x: h(26), y: h(-0.42), reach: h(1.6) },
     exits: [
-        { id: 'to-skog', x0: h(-3), x1: h(-2.2), to: 'skog', spawn: 'fromStrand', auto: true, dir: -1, when: 'p2_bridge' },
-        { id: 'to-kristall', x0: h(96.9), x1: h(98.6), to: 'kristall', spawn: 'fromStrand', auto: true, dir: 1, when: 'lantern' }
+        { id: 'to-skog', x0: h(-3), x1: h(-2.2), to: 'skog', spawn: 'fromStrand', checkpoint: 'skog', auto: true, dir: -1, when: 'p2_bridge' },
+        { id: 'to-kristall', x0: h(96.9), x1: h(98.6), to: 'kristall', spawn: 'fromStrand', checkpoint: 'kristall', auto: true, dir: 1, when: 'lantern' }
     ]
 };
 
@@ -247,7 +247,7 @@ SCENES.skog = {
     seeds: { x0: h(88.7), x1: h(90.8), seconds: 2.5, flag: 'p4_lit' },
     vinePull: { x0: h(33.2), x1: h(34.5), facing: 1, flag: 'p7_vine' },
     exits: [
-        { id: 'to-strand', x0: h(101.4), x1: h(102), to: 'strand', spawn: 'fromSkog', auto: true, dir: 1 }
+        { id: 'to-strand', x0: h(101.4), x1: h(102), to: 'strand', spawn: 'fromSkog', checkpoint: 'west', auto: true, dir: 1 }
     ]
 };
 
@@ -356,8 +356,8 @@ SCENES.kristall = {
     },
     plates: [{ id: 'k3-b', x: h(61.9), y: h(2.2), w: h(0.7), hold: 1.0, needs: 'k3_ball', flag: 'k3_open' }],
     exits: [
-        { id: 'to-strand', x0: h(-1.2), x1: h(-0.4), to: 'strand', spawn: 'fromKristall', auto: true, dir: -1 },
-        { id: 'to-topp', x0: h(72), x1: h(74), y1: h(-8.4), to: 'topp', spawn: 'fromKristall', auto: true, unhide: true }
+        { id: 'to-strand', x0: h(-1.2), x1: h(-0.4), to: 'strand', spawn: 'fromKristall', checkpoint: 'cave', auto: true, dir: -1 },
+        { id: 'to-topp', x0: h(72), x1: h(74), y1: h(-8.4), to: 'topp', spawn: 'fromKristall', checkpoint: 'topp', auto: true, unhide: true }
     ]
 };
 
@@ -433,7 +433,7 @@ SCENES.topp = {
         { id: 'e5', x: h(51.6), y: h(-6.78), how: 'cloud', flag: 'cloud_met' }
     ],
     exits: [
-        { id: 'to-kristall', x0: h(-1.2), x1: h(2.6), y0: h(2.3), to: 'kristall', spawn: 'fromTopp', auto: true, unhide: true }
+        { id: 'to-kristall', x0: h(-1.2), x1: h(2.6), y0: h(2.3), to: 'kristall', spawn: 'fromTopp', checkpoint: 'spring', auto: true, unhide: true }
     ]
 };
 
@@ -448,6 +448,7 @@ export const CHECKPOINTS = {
     crown: { scene: 'skog', at: { x: h(11.4), y: h(-12.22), facing: -1 } },
     kristall: { scene: 'kristall', spot: 'fromStrand' },
     lakeEast: { scene: 'kristall', at: { x: h(56), y: h(-0.45), facing: 1 } },
+    spring: { scene: 'kristall', spot: 'fromTopp' },
     topp: { scene: 'topp', at: { x: h(5.4), y: h(-0.45), facing: 1 } },
     bridgeEast: { scene: 'topp', at: { x: h(31), y: h(-3.15), facing: 1 } },
     gapEast: { scene: 'topp', at: { x: h(41), y: h(-5.7), facing: 1 } },

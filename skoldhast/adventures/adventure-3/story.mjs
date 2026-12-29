@@ -1104,10 +1104,12 @@ export function createStory(G, io) {
     function pipDone() {
         beat('pipDone', async () => {
             G.flag('pip_met');
-            await fx('pipFlash', {});
-            collectLight(G, 'l6');
-            await say(STORY.pipDone);
-            clue('photo');
+            if (!F.has('clue_photo')) {
+                await fx('pipFlash', {});
+                collectLight(G, 'l6');
+                await say(STORY.pipDone);
+                clue('photo');
+            }
             if (F.has('clue_rubber')) await hypothesis3();
         });
     }
@@ -1116,10 +1118,12 @@ export function createStory(G, io) {
             G.player.vx = 0;
             // Kometen stays at Rastplatsen while it talks (its breath lasts as long as the words)
             G.cometHeld = true;
-            await say(STORY.cometRest);
-            collectLight(G, 'l8');
-            await say(STORY.cometSaw);
-            G.flag('b:cometSaw');
+            if (!done('cometSaw')) {
+                await say(STORY.cometRest);
+                collectLight(G, 'l8');
+                await say(STORY.cometSaw);
+                G.flag('b:cometSaw');
+            }
             // "Hypotes nummer fyra" never before number three (the ring planet can come before the constellations)
             if (done('hypothesis3')) await crooked();
             G.cometHeld = false;
@@ -1134,6 +1138,9 @@ export function createStory(G, io) {
         if (sc === 'mane' && F.has('m5_view') && !done('view')) view();
         if (F.has('fin_drawn') && !done('fin')) beat('fin', () => say(STORY.finDone));
         if (sc === 'stjarn' || sc === 'ring' || sc === 'sudd') arrival(sc);
+        // The arrival saves before the sisters' separately queued conversation.
+        // On either route a reload in that gap must leave the clue in the notebook.
+        if ((sc === 'stjarn' || sc === 'ring') && done('stjarnArrive') && done('ringArrive')) eraserGone();
         // (a save from before arrivals were beats: the arrival ended there, but the rocket must still be gone)
         if (sc === 'sudd' && done('suddArrive') && !F.has('rocket_gone')) { G.flag('rocket_gone'); setupActors(); }
         if (sc === 'stjarn' && F.has('wagon_drawn') && !done('wagonDone')) wagonDone();
@@ -1144,10 +1151,13 @@ export function createStory(G, io) {
         if (lightsFound(G) >= 9 && !F.has('rocket_gone') && !done('gapDone')) nine();
     }
     async function hypothesis3() {
-        if (done('hypothesis3')) return;
-        await say(STORY.hypothesis3);
-        G.flag('b:hypothesis3');
-        if (F.has('b:cometSaw')) await crooked();
+        if (!done('hypothesis3')) {
+            await say(STORY.hypothesis3);
+            G.flag('b:hypothesis3');
+        }
+        // On the ring-first route these are two separate discoveries. A reload
+        // during Nova's next thought must finish it without repeating the first.
+        if (done('cometSaw')) await crooked();
     }
     async function crooked() {
         if (done('crooked')) return;

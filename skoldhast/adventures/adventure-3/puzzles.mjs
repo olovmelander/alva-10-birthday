@@ -24,6 +24,7 @@
  * Completed steps are flags (they are what the save keeps). Moment-to-moment states (the anger light,
  * the shower phase, the rubbed outline's strokes) are never saved.
  */
+import { savedPushX } from '../../src/presses.mjs';
 import { HL, cond, heightOn } from '../../src/sim.mjs';
 import { CONTEXT, FEEDBACK } from './content/sv.mjs';
 import { CONSTELLATION, LIGHT_IDS, TRAVEL } from './content/world.mjs';
@@ -381,18 +382,22 @@ export function restorePuzzles(G, puz) {
         !G.flags.has('constellation') && Number.isInteger(stars) && stars > 0 && stars <= CONSTELLATION.length ? stars : 0;
     G.puz.mailWait = G.flags.has('ended') && !G.flags.has('card_answer') && Number.isFinite(puz.mailWait)
         ? Math.max(0, Math.min(MAIL_DELAY, puz.mailWait)) : 0;
-    G.puz.box = Number.isFinite(puz.box) ? puz.box : null;
-    G.puz.ice = Number.isFinite(puz.ice) ? puz.ice : null;
-    G.puz.ride = Number.isFinite(puz.ride) ? puz.ride : 0;
+    G.puz.box = savedPushX(puz.box, G.scenes.mane.box);
+    G.puz.ice = savedPushX(puz.ice, G.scenes.ring.ice);
     // the remarks along Den stora galoppen that were passed before the reload are not said again all at once
-    const ride = G.scenes.vinter?.ride;
-    G.puz.rideMarks = ride ? ride.marks.filter(m => G.puz.ride >= m.at).length : 0;
+    const ride = G.scenes.vinter.ride;
+    // The save rounds to a whole unit, including at the tip of the last stride.
+    G.puz.ride = Number.isFinite(puz.ride) && puz.ride > 0 && puz.ride <= Math.round(ride.length)
+        ? Math.min(puz.ride, ride.length) : 0;
+    G.puz.rideMarks = ride.marks.filter(m => G.puz.ride >= m.at).length;
     // A duplicate or missing stone in an old save must not occupy a slot
     // forever. Only a correct prefix can survive without the completion flag.
     const order = G.scenes.stjarn.belt.order;
     G.puz.belt = [];
     for (let i = 0; i < order.length - 1 && puz.belt?.[i] === order[i]; i++) G.puz.belt.push(order[i]);
-    G.puz.bridgeRubs = Number.isFinite(puz.bridgeRubs) ? puz.bridgeRubs : 0;
+    const bridge = G.scenes.sudd.bridge;
+    G.puz.bridgeRubs = G.flags.has(bridge.flag) ? bridge.times :
+        Number.isInteger(puz.bridgeRubs) && puz.bridgeRubs > 0 && puz.bridgeRubs < bridge.times ? puz.bridgeRubs : 0;
     // an interrupted fall or melt is finished on reload
     if (G.flags.has('box_pushed') && !G.flags.has('box_landed')) G.flags.add('box_landed');
     if (G.puz.ice !== null && G.puz.ice >= G.scenes.ring.ice.sunX && !G.flags.has('ice_melted')) G.flags.add('ice_melted');

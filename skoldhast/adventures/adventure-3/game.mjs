@@ -44,6 +44,13 @@ function recoveryCheckpoint(flags) {
     if (flags.has('ride')) return 'tailTip';
     if (flags.has('bridge_crossed') || flags.has('self_drawn')) return 'crumbs';
     if (flags.has('rocket_gone') || flags.has('visited_sudd')) return 'whiteEdge';
+    // Both planets may be marked visited. A conversation still in progress
+    // identifies the page and the characters who should finish it.
+    if (flags.has('pip_met') && !flags.has('b:pipDone')) return 'pip';
+    if (flags.has('bear_nose') && !flags.has('b:bearWakes')) return 'bear';
+    if (flags.has('comet_rest') && !flags.has('b:cometRest')) return 'gap';
+    if (flags.has('visited_stjarn') && (!flags.has('b:stjarnArrive') ||
+        (flags.has('wagon_drawn') && !flags.has('b:wagonDone')))) return 'dock';
     if (flags.has('visited_ring')) return 'icedock';
     if (flags.has('visited_stjarn')) return 'dock';
     return 'start';
@@ -197,13 +204,17 @@ export function createGame() {
             G.frozen = null;
             G.checkpoint = typeof data.checkpoint === 'string' && Object.hasOwn(CHECKPOINTS, data.checkpoint)
                 ? data.checkpoint : recoveryCheckpoint(G.flags);
-            // Older profiles default a missing checkpoint to the launch site.
-            // There is no way back from there while Suddet has the rocket.
-            if (G.checkpoint === 'start' && G.flags.has('rocket_gone') && !G.flags.has('ended')) {
-                G.checkpoint = recoveryCheckpoint(G.flags);
-            }
             // The first save on the comet used to precede the ride flag.
             if (G.checkpoint === 'tailTip' && G.flags.has('tenth_drawn') && !G.flags.has('ended')) G.flags.add('ride');
+            // With the rocket gone, a stale bookmark on an earlier page can
+            // strand the player. Keep valid checkpoints within each leg of the
+            // journey, including either side of Nova's catch during the flight.
+            if (G.flags.has('rocket_gone') && !G.flags.has('ended')) {
+                const scene = CHECKPOINTS[G.checkpoint].scene;
+                const recovered = recoveryCheckpoint(G.flags);
+                const landing = G.checkpoint === 'westRim' && G.flags.has('caught');
+                if (!landing && scene !== CHECKPOINTS[recovered].scene) G.checkpoint = recovered;
+            }
             // Older saves could fire in the last stride of the automatic
             // gallop. Complete that landing before constructing the terrain.
             if (G.checkpoint === 'fog' && ['dent1', 'dent2', 'dent3'].every(f => G.flags.has(f))) G.flags.add('dent4');
